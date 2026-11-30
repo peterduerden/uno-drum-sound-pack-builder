@@ -198,16 +198,6 @@
         P('sweep', 'Sweep', -3, 3, 0, 'octaves', { step: 0.05, roll: [-2, 2] }), P('sweepTime', 'Sweep time', 5, 1000, 150, 'ms', { log: true }),
         P('burst', 'Burst', 1, 500, 30, 'ms', { log: true, roll: [2, 150] }), P('click', 'Noise / click', 0, 1, 0.3, '', { step: 0.01 }), P('damp', 'Damping', 0, 1, 0.3, '', { step: 0.01 })],
       render: comb },
-    { id: 'voice', group: 'Voice', name: 'Formant voice', about: 'Formant synthesis, as in speech synthesisers: a buzz of pulses (the vocal folds) or breath, shaped into a vowel by five resonant filters (the formants), with a consonant in front. Not words: one syllable, as a beatbox makes it: "boom", "ka", "tss", "doh", or a sung "Ooo". Human is soft and wobbly, robot a hard, steady buzz.',
-      params: [P('consonant', 'Consonant', 0, 10, 0, '', LABELS('None', 'B', 'D', 'K', 'T', 'P', 'Ch', 'Ts', 'S', 'Sh', 'H')),
-        P('vowel', 'Vowel', 0, 6, 2, '', LABELS('Ooo', 'Oh', 'Ahh', 'Eh', 'Eee', 'Err', 'Mmm')), P('toVowel', 'To vowel', 0, 6, 2, '', LABELS('Ooo', 'Oh', 'Ahh', 'Eh', 'Eee', 'Err', 'Mmm')),
-        P('glide', 'Glide time', 10, 800, 120, 'ms', { log: true, roll: [30, 400] }),
-        P('pitch', 'Pitch', 50, 800, 130, 'Hz', { log: true, note: true, roll: [70, 400] }), P('drop', 'Pitch drop', 0, 2, 0.15, 'octaves', { step: 0.01, roll: [0, 0.6] }),
-        P('vibrato', 'Vibrato', 0, 1, 0.15, '', { step: 0.01, roll: [0, 0.5] }), P('human', 'Robot / human', 0, 1, 0.7, '', { step: 0.01 }),
-        P('breath', 'Breath', 0, 1, 0.1, '', { step: 0.01, roll: [0, 0.5], about: 'Breath noise in the voice; at 1, a whisper (no pitch)' }),
-        P('shift', 'Formant shift', 0.5, 2, 1, '×', { step: 0.01, log: true, roll: [0.7, 1.5], about: 'All formants up or down: a big, deep voice to a small one' }),
-        P('decay', 'Decay', 40, 2048, 350, 'ms', { log: true, roll: [100, 800] })],
-      render: voice },
   );
   for (const e of ENGINES) for (const p of e.params) if (p.id === 'pitch' && p.unit === 'Hz') p.note = true;
 
@@ -493,96 +483,6 @@
     return x;
   }
 
-  // -- voice: formant synthesis (the source-filter model of speech). The source is a glottal pulse train (a Rosenberg pulse, its
-  // derivative: soft, "human") or a band-limited saw (a hard buzz, "robot"), with breath noise; it goes through five resonators in
-  // series (a cascade, as in long-published formant synthesisers: each one unity gain at 0 Hz, so the vowel's balance comes out
-  // by itself). Vowels by their formant frequencies (long-published averages for adult voices); Mmm is a hum (closed lips: little
-  // above the first formant). A consonant is a noise burst and/or hiss in front, filtered where that consonant's energy is, and a
-  // stop also bends the formants into the vowel (from its "locus") as the mouth opens.
-  const VOWELS = [ // F1-F5 (Hz), a low-pass (Hz) for the hum
-    { f: [300, 870, 2240, 3300, 3750], lp: 6000 }, { f: [570, 840, 2410, 3300, 3750], lp: 6000 }, { f: [730, 1090, 2440, 3400, 3800], lp: 6000 },
-    { f: [530, 1840, 2480, 3400, 3800], lp: 6000 }, { f: [270, 2290, 3010, 3500, 3900], lp: 6000 }, { f: [490, 1350, 1690, 3300, 3750], lp: 6000 },
-    { f: [250, 1200, 2300, 3300, 3750], lp: 450 },
-  ];
-  const BANDWIDTHS = [70, 90, 130, 180, 250];
-  // per consonant: burst (s, its band), hiss (s, its band), aspiration (s: breath through the formants), voiced (a voiced stop),
-  // locus (the F2 a stop starts from)
-  const CONSONANTS = [
-    null,
-    { burst: 0.006, band: [150, 900], voiced: true, locus: 800 },                                     // B
-    { burst: 0.006, band: [2500, 4500], voiced: true, locus: 1800 },                                  // D
-    { burst: 0.014, band: [1500, 3200], asp: 0.04, locus: 2000 },                                     // K
-    { burst: 0.010, band: [3500, 7000], asp: 0.035, locus: 1800 },                                    // T
-    { burst: 0.008, band: [100, 1500], asp: 0.03, locus: 800 },                                       // P
-    { burst: 0.008, band: [2500, 5000], hiss: 0.07, hband: [2200, 4500], locus: 2100 },               // Ch
-    { burst: 0.008, band: [3500, 7000], hiss: 0.06, hband: [5500, 10000], locus: 1800 },              // Ts
-    { hiss: 0.13, hband: [4500, 10000] },                                                            // S
-    { hiss: 0.13, hband: [2000, 5000] },                                                             // Sh
-    { asp: 0.07 },                                                                                     // H
-  ];
-  function voice(p, r) {
-    const c = CONSONANTS[p.consonant], v0 = VOWELS[p.vowel], v1 = VOWELS[p.toVowel];
-    const pre = c ? Math.max(c.burst || 0, 0) + (c.hiss || 0) + (c.asp || 0) : 0; // the voice starts after the consonant
-    const n = frames(pre + p.decay / 1000 * 1.05 + 0.01), x = new Float64Array(n), cons = new Float64Array(n);
-    const h = p.human, glide = p.glide / 1000, kd = decayK(p.decay / 1000), att = 0.002 + 0.008 * h;
-    // the cascade: five two-pole resonators (Klatt's form: y = A x + B y1 + C y2, A = 1 - B - C), retuned every 16 samples
-    const st = BANDWIDTHS.map(() => ({ A: 0, B: 0, C: 0, y1: 0, y2: 0 }));
-    const tune = (k, F, bw) => { const e = Math.exp(-Math.PI * bw / FS), q = st[k]; q.C = -e * e; q.B = 2 * e * Math.cos(TAU * Math.min(F, FS * 0.45) / FS); q.A = 1 - q.B - q.C; };
-    const sharp = 1.3 - 0.6 * h; // robot: narrower formants, a ringing buzz
-    let ph = r(), gPrev = 0, env = 0, wob = 0, lpY = 0, hpX = 0, hpY = 0;
-    const burstF = c && c.band ? [biquad('hp', c.band[0], 0.7), biquad('lp', c.band[1], 0.7)] : null;
-    const hissF = c && c.hiss ? [biquad('hp', c.hband[0], 0.8), biquad('lp', c.hband[1], 0.8)] : null;
-    for (let i = 0; i < n; i++) {
-      const t = i / FS, tv = t - pre; // time in the vowel
-      if ((i & 15) === 0) {
-        const u = Math.max(0, Math.min(1, tv / glide)), m = 1 - (1 - u) * (1 - u); // ease into the second vowel
-        for (let k = 0; k < 5; k++) {
-          let F = v0.f[k] * Math.pow(v1.f[k] / v0.f[k], m);
-          if (c && c.locus && k < 2 && tv > -0.01) { // a stop: F1 rises from low, F2 comes from the locus, over 40 ms
-            const back = Math.exp(-Math.max(0, tv) / 0.015);
-            F = k === 0 ? F - (F - 200) * back : F + (c.locus - F) * back;
-          }
-          tune(k, F * p.shift, BANDWIDTHS[k] * sharp * (k === 0 ? 1 : p.shift));
-        }
-      }
-      // the source: pitch with drop, vibrato (5.5 Hz) and, for a human, a slow wander
-      if ((i & 255) === 0) wob += ((r() * 2 - 1) * 0.004 - wob * 0.02) * h;
-      const vib = 1 + p.vibrato * 0.03 * Math.sin(TAU * 5.5 * t) * Math.min(1, Math.max(0, tv) / 0.15);
-      const f0 = p.pitch * Math.pow(2, -p.drop * Math.min(1, Math.max(0, tv) / (p.decay / 1000))) * vib * (1 + wob);
-      const dt = f0 / FS;
-      ph += dt; if (ph >= 1) ph -= 1;
-      const Tp = 0.4, Tn = 0.16, g = ph < Tp ? 0.5 * (1 - Math.cos(Math.PI * ph / Tp)) : ph < Tp + Tn ? Math.cos(Math.PI * (ph - Tp) / (2 * Tn)) : 0;
-      const glottal = (g - gPrev) / dt * 0.25; gPrev = g;
-      const saw = (2 * ph - 1) - blep(ph, dt);
-      const noise = r() * 2 - 1;
-      const voiced = h * glottal + (1 - h) * saw * 0.6;
-      const b = p.breath;
-      let src = (1 - b) * voiced + b * noise * (b >= 0.999 ? 1 : 0.5 + 0.5 * g);
-      // the voice's envelope: on when the consonant ends (at once for a voiced stop), up in a few ms, then the decay
-      const on = c && c.voiced ? t >= (c.burst || 0) * 0.5 : tv >= 0;
-      if (on) { env = env < 1 && (tv < att || (c && c.voiced && t < att + 0.01)) ? Math.min(1, env + 1 / (att * FS)) : env * kd; }
-      // aspiration (K, T, P, H): breath through the formants, before the voice
-      let asp = 0;
-      if (c && c.asp) { const a0 = (c.burst || 0), a1 = a0 + c.asp; if (t >= a0 && t < a1 + 0.01) asp = noise * 0.6 * Math.min(1, (a1 + 0.01 - t) / 0.02); }
-      let y = src * env + asp;
-      for (let k = 0; k < 5; k++) { const q = st[k], o = q.A * y + q.B * q.y1 + q.C * q.y2; q.y2 = q.y1; q.y1 = o; y = o; }
-      // the hum's closed lips: a one-pole low-pass that moves with the vowels
-      { const u = Math.max(0, Math.min(1, tv / glide)), lp = v0.lp * Math.pow(v1.lp / v0.lp, 1 - (1 - u) * (1 - u)), a = Math.exp(-TAU * lp / FS); lpY = (1 - a) * y + a * lpY; y = lpY; }
-      x[i] = y;
-      // the consonant's burst and hiss, made apart and mixed in at a level of their own
-      let cv = 0;
-      if (burstF && t < c.burst) cv += burstF[1](burstF[0](noise)) * Math.exp(-t / (c.burst * 0.4)) * 1.6;
-      else if (burstF && t < c.burst + 0.01) cv += burstF[1](burstF[0](0));
-      if (hissF) { const h0 = c.burst || 0, h1 = h0 + c.hiss; if (t >= h0 && t < h1 + 0.03) cv += hissF[1](hissF[0](noise)) * Math.min(1, (t - h0) / 0.008) * Math.min(1, (h1 + 0.03 - t) / 0.03); }
-      cons[i] = cv;
-    }
-    // each part to its own level: the vowel at full scale, the consonant just under (as a beatboxer's mouth makes them)
-    let pv = 0, pc = 0; for (let i = 0; i < n; i++) { pv = Math.max(pv, Math.abs(x[i])); pc = Math.max(pc, Math.abs(cons[i])); }
-    const kv = pv ? 1 / pv : 0, kc = pc ? 0.8 / pc : 0;
-    for (let i = 0; i < n; i++) { const y = x[i] * kv + cons[i] * kc; hpY = 0.9995 * (hpY + y - hpX); hpX = y; x[i] = hpY; } // and no DC
-    return x;
-  }
-
   // -- kick: a sine/triangle, its pitch falling exponentially from pitch × 2^sweep to pitch
   function kick(p, r) {
     const n = frames(p.decay / 1000 * 1.05 + 0.01), x = new Float64Array(n);
@@ -716,6 +616,6 @@
     return x;
   }
 
-  const GROUPS = ['Drums', 'FM', 'Chip', 'Modelled', 'Modular / FX', 'Voice'];
+  const GROUPS = ['Drums', 'FM', 'Chip', 'Modelled', 'Modular / FX'];
   return { RATE, OS, FS, MAX_FRAMES, MAX_SECONDS, ENGINES, GROUPS, FX, FX_GROUPS, PAD_DEFAULTS, engineById, enginesFor, defaultsFor, fxDefaults, fxOn, noteName, roll, render, decimate, newSeed, clampParam };
 });

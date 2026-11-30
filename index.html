@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>UNO Drum Sound Pack Builder 0.4</title>
+  <title>UNO Drum Sound Pack Builder 0.3</title>
   <script>
     // Apply the saved theme (or the system preference) before the page is painted, to avoid a flash of the wrong one.
     (function () {
@@ -21,7 +21,7 @@
     <div class="brand">
       <!-- the logo is the title's first word, so a screen reader hears "UNO Drum Sound Pack Builder 0.2" once; the version is set by
            tools/make-deploy-zip.js -->
-      <h1><span class="logo"><span>UNO</span></span> <span class="title">Drum Sound Pack Builder <span class="version">0.4</span></span></h1>
+      <h1><span class="logo"><span>UNO</span></span> <span class="title">Drum Sound Pack Builder <span class="version">0.3</span></span></h1>
     </div>
     <div class="actions">
       <label class="packname" title="Name of the pack. Stored inside the exported .dfu and used for the file name.">Pack name <input id="packName" type="text" maxlength="60" value="My pack"></label>
@@ -347,7 +347,7 @@
         </figure>
         <p>Makes a whole pack in one go: 54 generated sounds, one in every standard slot (5 on each pad, 4 on the analog pads). It replaces the pack, as <b>New</b> does, and asks first if there are unsaved changes. Every press is a new roll of the dice; any sound in it can then be changed with its ✨ button, like any other generated sound.</p>
         <dl>
-          <dt>Style</dt><dd><ul><li><b>Drums</b>: A drum kit first: the drum generators, with now and then a plucked or struck sound on the toms, rim and cowbell.</li><li><b>Electronic</b>: Drum machine sounds: smooth toms, pitch-drop kicks, metallic hats, with FM, low-pass gate plucks and the odd zap.</li><li><b>Eclectic</b>: Tuned and organic: marimbas, bars, glass, bells, plucks, low-pass gate bongos and beatbox voices in one key, around a drum kit.</li><li><b>Experimental</b>: Zaps, ring modulators, combs, chip noise, random blips and robot voices, in the roles of a kit: still kicks low and hats short.</li><li><b>Random bag</b>: Every sound picks one of the four styles, and now and then any generator at all.</li></ul></dd>
+          <dt>Style</dt><dd><ul><li><b>Drums</b>: A drum kit first: the drum generators, with now and then a plucked or struck sound on the toms, rim and cowbell.</li><li><b>Electronic</b>: Drum machine sounds: smooth toms, pitch-drop kicks, metallic hats, with FM, low-pass gate plucks and the odd zap.</li><li><b>Eclectic</b>: Tuned and organic: marimbas, bars, glass, bells, plucks and low-pass gate bongos in one key, around a drum kit.</li><li><b>Experimental</b>: Zaps, ring modulators, combs, chip noise and random blips, in the roles of a kit: still kicks low and hats short.</li><li><b>Random bag</b>: Every sound picks one of the four styles, and now and then any generator at all.</li></ul></dd>
           <dt>Effects</dt><dd>Off (dry), Low, Medium, High: from none, to a few sounds with a little overdrive, crushing or room, to most sounds with strong ones.</dd>
         </dl>
         <p>Whatever makes them, the sounds keep to their pads' roles: kicks low, closed hats short, cymbals the longest. Pitched sounds are tuned to one key and scale for the whole pack (the log says which), except in Experimental. The size limit allows about 16 seconds of sound in all, so about 0.3 s a sound on average: where the pack would be too big, the longest sounds are made again with shorter decays.</p>
@@ -384,10 +384,6 @@
           <dt>Random blips</dt><dd>A sample-and-hold run: a few random pitches in quick succession, the bubbling computer sound of modular synths. Every roll of the dice picks new notes; Scale keeps them in tune. <span class="muted">Settings: Notes, Speed, Centre pitch, Range, Scale, Glide, Wave, Note decay.</span></dd>
           <dt>Comb robot</dt><dd>A burst of noise or a click into a comb filter: a very short delay fed back on itself rings at a pitch, hollow and metallic. Sweep it for flanged zaps. <span class="muted">Settings: Pitch, Feedback, Sweep, Sweep time, Burst, Noise / click, Damping.</span></dd>
         </dl>
-        <h4>Voice</h4>
-        <dl>
-          <dt>Formant voice</dt><dd>Formant synthesis, as in speech synthesisers: a buzz of pulses (the vocal folds) or breath, shaped into a vowel by five resonant filters (the formants), with a consonant in front. Not words: one syllable, as a beatbox makes it: "boom", "ka", "tss", "doh", or a sung "Ooo". Human is soft and wobbly, robot a hard, steady buzz. <span class="muted">Settings: Consonant, Vowel, To vowel, Glide time, Pitch, Pitch drop, Vibrato, Robot / human, Breath, Formant shift, Decay.</span></dd>
-        </dl>
         <h4>Effects</h4>
         <p>The <b>Effects</b> box under the sliders works after any generator, and 🎲 Roll leaves it alone. It has three effects, each with its own title and slider colour, in the order they work on the sound. All start off; <b>Effects off</b> turns them all off again.</p>
         <dl>
@@ -395,7 +391,7 @@
           <dt>Bit crusher <span class="muted small">(green)</span></dt><dd><ul><li><b>Bits</b>: Fewer bits: grit, then noise, then a buzz (12 = off, the unit's own depth).</li><li><b>Rate</b>: A lower sample rate held step by step: metallic, aliased crunch (32 kHz = off).</li></ul></dd>
           <dt>Small room <span class="muted small">(blue)</span></dt><dd><ul><li><b>Mix</b>: How much of the room is heard (0 = off).</li><li><b>Size</b>: Small and boxy to medium.</li><li><b>Decay</b>: How long the room rings on (this adds to the sound's length).</li></ul></dd>
         </dl>
-        <p class="small">The generators use long-published ways of making sounds: pitch-swept oscillators, struck resonant filters, banks of square waves, filtered noise, FM, simple sound-chip waves, modal and plucked-string models, modular-style folding, ring modulation and combs, and formant synthesis for voices. The settings of a generated sound are kept while the page is open; saving them to a file (to share a kit as its settings) is planned for later.</p>
+        <p class="small">The generators use long-published ways of making sounds: pitch-swept oscillators, struck resonant filters, banks of square waves, filtered noise, FM, simple sound-chip waves, modal and plucked-string models, and modular-style folding, ring modulation and combs. The settings of a generated sound are kept while the page is open; saving them to a file (to share a kit as its settings) is planned for later.</p>
       </section>
 
       <section id="h-device">

@@ -25,8 +25,8 @@
   const STYLES = [
     { id: 'drums', name: 'Drums', about: 'A drum kit first: the drum generators, with now and then a plucked or struck sound on the toms, rim and cowbell.' },
     { id: 'electronic', name: 'Electronic', about: 'Drum machine sounds: smooth toms, pitch-drop kicks, metallic hats, with FM, low-pass gate plucks and the odd zap.' },
-    { id: 'eclectic', name: 'Eclectic', about: 'Tuned and organic: marimbas, bars, glass, bells, plucks, low-pass gate bongos and beatbox voices in one key, around a drum kit.' },
-    { id: 'experimental', name: 'Experimental', about: 'Zaps, ring modulators, combs, chip noise, random blips and robot voices, in the roles of a kit: still kicks low and hats short.' },
+    { id: 'eclectic', name: 'Eclectic', about: 'Tuned and organic: marimbas, bars, glass, bells, plucks and low-pass gate bongos in one key, around a drum kit.' },
+    { id: 'experimental', name: 'Experimental', about: 'Zaps, ring modulators, combs, chip noise and random blips, in the roles of a kit: still kicks low and hats short.' },
     { id: 'random', name: 'Random bag', about: 'Every sound picks one of the four styles, and now and then any generator at all.' },
   ];
   const EFFECTS = [
@@ -66,15 +66,6 @@
   const COMB_LOW = { burst: [1, 10], feedback: [0.85, 0.97], sweep: [-1.5, 0] };
   const BLIPS = { steps: [2, 6], rate: [12, 40], blipDecay: [20, 90] };
   const BLIPS_HIGH = { steps: [2, 4], rate: [20, 50], blipDecay: [15, 60] };
-  // the formant voice as a beatboxer (consonants: 1 B, 2 D, 3 K, 4 T, 5 P, 6 Ch, 7 Ts, 8 S, 9 Sh; vowels: 0 Ooo, 1 Oh, 2 Ahh,
-  // 3 Eh, 4 Eee, 5 Err, 6 Mmm): "boom" and "dum" kicks, "ka" and "cha" snares, "doh" toms, "tik" rims, whispered "ts" hats, "tsshh" cymbals
-  const VOICE_KICK = { consonant: pick(1, 1, 2, 0), vowel: pick(0, 1), toVowel: 6, glide: [40, 150], drop: [0.3, 1], breath: [0, 0.15], shift: [0.6, 1] };
-  const VOICE_SNARE = { consonant: pick(3, 6, 7, 4), vowel: pick(2, 3, 5), toVowel: pick(2, 3, 5), breath: [0.2, 0.7], drop: [0.2, 0.8] };
-  const VOICE_TOM = { consonant: pick(2, 1, 0, 3), vowel: pick(0, 1, 2), toVowel: pick(0, 1, 6), breath: [0, 0.2] };
-  const VOICE_TICK = { consonant: pick(4, 3, 5, 2), vowel: pick(4, 3, 1), toVowel: pick(4, 3, 1), breath: [0, 0.3] };
-  const VOICE_HAT = { consonant: pick(7, 8, 4), vowel: pick(4, 3), toVowel: pick(4, 3), breath: [0.85, 1] };
-  const VOICE_CYM = { consonant: pick(7, 9, 8), vowel: pick(3, 4), toVowel: pick(2, 3), breath: [0.9, 1] };
-  const VOICE_CLAP = { consonant: pick(6, 9, 3), vowel: pick(2, 3), toVowel: pick(2, 3), breath: [0.6, 1] };
   const POOLS = {
     drums: {
       kick1: [['kick', 8, { click: [0.2, 0.6] }], ['boom', 2]], kick2: [['boom', 6], ['kick', 4]],
@@ -94,25 +85,25 @@
       hat: [['hat', 7, { metal: [0.6, 1] }], ['chip', 3, CHIP_NOISE]], clap: [['clap', 8], ['comb', 2, COMB_SHORT]],
     },
     eclectic: {
-      kick1: [['kick', 4], ['boom', 1], ['pluck', 1, { drum: [0.2, 0.5] }], ['lpg', 2, LPG_KICK], ['fm', 2, FM_KICK], ['voice', 1, Object.assign({ human: [0.6, 1] }, VOICE_KICK)]],
-      kick2: [['boom', 3], ['fm', 3, FM_KICK], ['lpg', 2, LPG_KICK], ['modal', 1, { object: pick(1, 5) }], ['voice', 1, Object.assign({ human: [0.6, 1] }, VOICE_KICK)]],
-      snare: [['snare', 4], ['pluck', 4, { drum: [0.6, 1] }], ['comb', 2, COMB_SHORT], ['voice', 2, Object.assign({ human: [0.6, 1] }, VOICE_SNARE)]],
-      tom: [['modal', 4, { object: pick(1, 0, 5, 2) }], ['pluck', 3, { drum: [0, 0.4] }], ['lpg', 3], ['voice', 2, Object.assign({ human: [0.6, 1] }, VOICE_TOM)]],
-      rim: [['modal', 5, { object: pick(5, 2) }], ['lpg', 3], ['pluck', 2, { drum: [0, 0.3] }], ['voice', 2, Object.assign({ human: [0.6, 1] }, VOICE_TICK)]],
-      cowbell: [['modal', 4, { object: pick(3, 0) }], ['fm', 4, FM_BELL], ['chip', 2, { wave: pick(0, 1, 2) }], ['voice', 1, Object.assign({ human: [0.6, 1] }, VOICE_TICK)]],
-      ride: [['cymbal', 4], ['modal', 3, { object: pick(3, 4) }], ['fm', 3, FM_METAL], ['voice', 1, Object.assign({ human: [0.6, 1] }, VOICE_CYM)]], cymbal: [['cymbal', 6], ['modal', 2, { object: 4 }], ['fm', 2, FM_METAL], ['voice', 1, Object.assign({ human: [0.6, 1] }, VOICE_CYM)]],
-      hat: [['hat', 6], ['chip', 2, CHIP_NOISE], ['comb', 2, COMB_SHORT], ['voice', 2, Object.assign({ human: [0.6, 1] }, VOICE_HAT)]], clap: [['clap', 6], ['pluck', 2, { drum: [0.85, 1] }], ['comb', 2, COMB_SHORT], ['voice', 2, Object.assign({ human: [0.6, 1] }, VOICE_CLAP)]],
+      kick1: [['kick', 4], ['boom', 1], ['pluck', 1, { drum: [0.2, 0.5] }], ['lpg', 2, LPG_KICK], ['fm', 2, FM_KICK]],
+      kick2: [['boom', 3], ['fm', 3, FM_KICK], ['lpg', 2, LPG_KICK], ['modal', 1, { object: pick(1, 5) }]],
+      snare: [['snare', 4], ['pluck', 4, { drum: [0.6, 1] }], ['comb', 2, COMB_SHORT]],
+      tom: [['modal', 4, { object: pick(1, 0, 5, 2) }], ['pluck', 3, { drum: [0, 0.4] }], ['lpg', 3]],
+      rim: [['modal', 5, { object: pick(5, 2) }], ['lpg', 3], ['pluck', 2, { drum: [0, 0.3] }]],
+      cowbell: [['modal', 4, { object: pick(3, 0) }], ['fm', 4, FM_BELL], ['chip', 2, { wave: pick(0, 1, 2) }]],
+      ride: [['cymbal', 4], ['modal', 3, { object: pick(3, 4) }], ['fm', 3, FM_METAL]], cymbal: [['cymbal', 6], ['modal', 2, { object: 4 }], ['fm', 2, FM_METAL]],
+      hat: [['hat', 6], ['chip', 2, CHIP_NOISE], ['comb', 2, COMB_SHORT]], clap: [['clap', 6], ['pluck', 2, { drum: [0.85, 1] }], ['comb', 2, COMB_SHORT]],
     },
     experimental: {
-      kick1: [['kick', 2], ['fm', 4, FM_KICK], ['lpg', 2, Object.assign({}, LPG_KICK, { fold: [0.2, 0.8] })], ['zap', 2, ZAP_KICK], ['ring', 2, { drop: [0.5, 1.5], ratio: [0.3, 1.5] }], ['voice', 2, Object.assign({ human: [0, 0.5] }, VOICE_KICK)]],
-      kick2: [['boom', 2], ['zap', 3, ZAP_KICK], ['fm', 3, FM_KICK], ['lpg', 2, Object.assign({}, LPG_KICK, { fold: [0.2, 0.8] })], ['comb', 2, COMB_LOW], ['voice', 2, Object.assign({ human: [0, 0.5] }, VOICE_KICK)]],
-      snare: [['snare', 2], ['ring', 3, RING_NOISE], ['comb', 3, COMB_SHORT], ['pluck', 2, { drum: [0.7, 1] }], ['voice', 3, Object.assign({ human: [0, 0.5] }, VOICE_SNARE)]],
-      tom: [['zap', 3, ZAP_TOM], ['ring', 2], ['lpg', 2, { fold: [0.3, 1] }], ['blips', 2, BLIPS], ['fm', 1, FM_TOM], ['voice', 2, Object.assign({ human: [0, 0.5] }, VOICE_TOM)]],
-      rim: [['blips', 3, BLIPS_HIGH], ['chip', 3, CHIP_TONE], ['comb', 2, COMB_SHORT], ['fm', 2, FM_BELL], ['voice', 2, Object.assign({ human: [0, 0.5] }, VOICE_TICK)]],
-      cowbell: [['ring', 4, { ratio: [1.3, 7] }], ['chip', 3, CHIP_TONE], ['blips', 3, BLIPS], ['voice', 2, Object.assign({ human: [0, 0.5] }, VOICE_TICK)]],
-      ride: [['fm', 4, FM_METAL], ['ring', 3, RING_HAT], ['modal', 3, { object: pick(3, 4) }], ['voice', 1, Object.assign({ human: [0, 0.5] }, VOICE_CYM)]], cymbal: [['cymbal', 3], ['ring', 3, RING_HAT], ['comb', 2, { burst: [50, 300], feedback: [0.8, 0.97] }], ['fm', 2, FM_METAL], ['voice', 1, Object.assign({ human: [0, 0.5] }, VOICE_CYM)]],
-      hat: [['chip', 5, CHIP_NOISE], ['hat', 3, { spread: [0.5, 2] }], ['comb', 2, COMB_SHORT], ['fm', 2, FM_HAT], ['voice', 2, Object.assign({ human: [0, 0.5] }, VOICE_HAT)]],
-      clap: [['clap', 3], ['comb', 4, COMB_SHORT], ['chip', 3, CHIP_NOISE], ['voice', 3, Object.assign({ human: [0, 0.5] }, VOICE_CLAP)]],
+      kick1: [['kick', 2], ['fm', 4, FM_KICK], ['lpg', 2, Object.assign({}, LPG_KICK, { fold: [0.2, 0.8] })], ['zap', 2, ZAP_KICK], ['ring', 2, { drop: [0.5, 1.5], ratio: [0.3, 1.5] }]],
+      kick2: [['boom', 2], ['zap', 3, ZAP_KICK], ['fm', 3, FM_KICK], ['lpg', 2, Object.assign({}, LPG_KICK, { fold: [0.2, 0.8] })], ['comb', 2, COMB_LOW]],
+      snare: [['snare', 2], ['ring', 3, RING_NOISE], ['comb', 3, COMB_SHORT], ['pluck', 2, { drum: [0.7, 1] }]],
+      tom: [['zap', 3, ZAP_TOM], ['ring', 2], ['lpg', 2, { fold: [0.3, 1] }], ['blips', 2, BLIPS], ['fm', 1, FM_TOM]],
+      rim: [['blips', 3, BLIPS_HIGH], ['chip', 3, CHIP_TONE], ['comb', 2, COMB_SHORT], ['fm', 2, FM_BELL]],
+      cowbell: [['ring', 4, { ratio: [1.3, 7] }], ['chip', 3, CHIP_TONE], ['blips', 3, BLIPS]],
+      ride: [['fm', 4, FM_METAL], ['ring', 3, RING_HAT], ['modal', 3, { object: pick(3, 4) }]], cymbal: [['cymbal', 3], ['ring', 3, RING_HAT], ['comb', 2, { burst: [50, 300], feedback: [0.8, 0.97] }], ['fm', 2, FM_METAL]],
+      hat: [['chip', 5, CHIP_NOISE], ['hat', 3, { spread: [0.5, 2] }], ['comb', 2, COMB_SHORT], ['fm', 2, FM_HAT]],
+      clap: [['clap', 3], ['comb', 4, COMB_SHORT], ['chip', 3, CHIP_NOISE]],
     },
   };
   // "anything at all" in the Random bag: any engine that can play the pad's role (reaches its pitches; one without a pitch, as a

@@ -2,14 +2,6 @@
 
 The version is in the title bar. Each release moves it on by 0.1.
 
-## 0.4
-
-### Formant voice
-A new generator in a new Voice group: formant synthesis, as speech synthesisers use. One syllable, as a beatboxer makes it: "boom" and "dum" kicks, "ka" and "cha" snares, "doh" toms, whispered "ts" hats, or a sung "Ooo". Choose a consonant (B, D, K, T, P, Ch, Ts, S, Sh, H), a vowel and the vowel it glides to (Ooo, Oh, Ahh, Eh, Eee, Err, Mmm), the pitch, and anything from a soft, wobbly human to a hard, steady robot. Feeling Lucky uses it in Eclectic (human) and Experimental (robot).
-
-### More FM and low-pass gate kicks
-Feeling Lucky picks FM and low-pass gate kicks more often in Electronic, Eclectic and Experimental. Drums is unchanged.
-
 ## 0.3
 Released Nov 28, 2026
 
