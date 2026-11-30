@@ -128,7 +128,7 @@ The tool is plain HTML, CSS and JavaScript that runs in the visitor's browser, s
 is sent to the server, and there are no external files. Web MIDI and WebUSB only work on an `https://` address.
 
 ```
-node tools/make-deploy-zip.js     # writes deploy/uno-drum-sound-pack-builder-upload.zip
+node tools/make-deploy-zip.js     # writes deploy/uno-drum-sound-pack-builder-v<version>.zip, e.g. uno-drum-sound-pack-builder-v0.1.zip
 ```
 
 The zip holds only what the site needs (`index.html`, `favicon.ico`, `css/`, `js/`, `img/help/` and an optional

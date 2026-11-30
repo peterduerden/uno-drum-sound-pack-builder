@@ -1,4 +1,4 @@
-// Builds deploy/uno-drum-sound-pack-builder-upload.zip: just the files a web host needs (no tests, tools, server or docs).
+// Builds deploy/uno-drum-sound-pack-builder-v<version>.zip (for instance uno-drum-sound-pack-builder-v0.1.zip): just the files a web host needs (no tests, tools, server or docs).
 // Extract it inside the folder you want the site in (for example public_html/uno on cPanel hosting).
 // Usage: node tools/make-deploy-zip.js            pack the version in index.html, then move index.html on to the next one
 //        node tools/make-deploy-zip.js --same     pack again without moving the version on (a fix to the zip just made)
@@ -12,7 +12,7 @@ const F = require('../js/format.js');
 const { UnoZip } = require('../js/zip.js');
 
 const ROOT = path.join(__dirname, '..');
-const OUT = path.join(ROOT, 'deploy', 'uno-drum-sound-pack-builder-upload.zip');
+const outPath = v => path.join(ROOT, 'deploy', 'uno-drum-sound-pack-builder-v' + v + '.zip'); // the version in the name: uno-drum-sound-pack-builder-v0.1.zip
 
 // the version: in the title bar (<span class="version">) and the page title
 const INDEX = path.join(ROOT, 'index.html');
@@ -42,9 +42,9 @@ add('.htaccess', path.join(ROOT, 'deploy', '.htaccess'));
 
 (async () => {
   const blob = UnoZip.makeZip(files, F.crc32);
-  fs.writeFileSync(OUT, Buffer.from(await blob.arrayBuffer()));
+  fs.writeFileSync(outPath(version), Buffer.from(await blob.arrayBuffer()));
   const total = files.reduce((a, f) => a + f.data.length, 0);
-  console.log('wrote', OUT);
+  console.log('wrote', outPath(version));
   console.log(files.length + ' files, ' + (total / 1024).toFixed(0) + ' KB uncompressed:');
   files.forEach(f => console.log('  ' + f.name));
   console.log('version ' + version + ' packed');
