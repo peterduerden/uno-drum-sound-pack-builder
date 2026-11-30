@@ -1,0 +1,6 @@
+# text files stay LF (as they are written), on every system
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.zip binary
+*.wav binary

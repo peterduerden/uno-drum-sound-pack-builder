@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UNO Drum Sound Pack Builder 0.4</title>
+  <script>
+    // Apply the saved theme (or the system preference) before the page is painted, to avoid a flash of the wrong one.
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('uno-theme'); } catch (e) { /* storage blocked */ }
+      if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <!-- the logo is the title's first word, so a screen reader hears "UNO Drum Sound Pack Builder 0.2" once; the version is set by
+           tools/make-deploy-zip.js -->
+      <h1><span class="logo"><span>UNO</span></span> <span class="title">Drum Sound Pack Builder <span class="version">0.4</span></span></h1>
+    </div>
+    <div class="actions">
+      <label class="packname" title="Name of the pack. Stored inside the exported .dfu and used for the file name.">Pack name <input id="packName" type="text" maxlength="60" value="My pack"></label>
+      <button id="btnNew" title="Start a new pack with silent slots in the standard layout">New</button>
+      <button id="btnLucky" title="A whole new pack of generated sounds: 54, one in every standard slot, from a style and an amount of effects">🎲 Feeling Lucky</button>
+      <button id="btnOpen" title="Open a .dfu sound pack or a raw PCM library .bin">Open pack…</button>
+      <button id="btnExportDfu" class="primary" title="Download the pack as a .dfu file">Export .dfu</button>
+      <button id="btnExportWav" title="Download every sample as 16-bit WAV in a .zip">Export WAVs</button>
+      <button id="btnHelp" class="icon" type="button" title="Help: what each part of this page does" aria-label="Help">?</button>
+      <button id="btnTheme" class="icon" type="button" title="Switch between light and dark" aria-label="Switch between light and dark theme"></button>
+      <input id="fileOpen" type="file" accept=".dfu,.bin" hidden>
+      <input id="fileAudio" type="file" accept="audio/*,.wav,.aif,.aiff,.flac,.mp3,.ogg,.m4a" multiple hidden>
+    </div>
+  </header>
+
+  <section class="panel options">
+    <label title="Scales each imported sound so its loudest point reaches this level. Sounds taken unchanged from an opened pack are never altered. The factory sounds peak at about -3 dBFS. A single sound can override this in its editor.">Normalise
+      <select id="optNormalize">
+        <option value="-3">to −3 dBFS (factory level)</option>
+        <option value="-1">to −1 dBFS</option>
+        <option value="0">to 0 dBFS (full scale)</option>
+        <option value="off">off (keep source level)</option>
+      </select>
+    </label>
+    <label title="Cuts quiet lead-in and tail (below -60 dB) from imported sounds, so each starts on the hit and no memory is wasted on silence."><input id="optTrim" type="checkbox" checked> Trim silence</label>
+    <label title="The UNO Drum stores 12-bit sounds. Dither adds a tiny amount of noise before rounding, which avoids gritty distortion on quiet tails. Leave on."><input id="optDither" type="checkbox" checked> Dither to 12-bit</label>
+    <label title="The most memory a pack may use. 782,948 bytes is the largest official pack and is proven on real units. The whole sample area is 786,432 bytes, but sizes in between have not been tried.">Size limit
+      <select id="optLimit">
+        <option value="782948">782,948 bytes (largest official pack)</option>
+        <option value="786432">786,432 bytes (whole flash region, untested)</option>
+      </select>
+    </label>
+    <label title="Only affects exported .dfu files (not the Flash button). A .dfu carries the USB ID of the device it is for. IK's files say 1963:0048 (the unit in normal use), but in update mode (display shows UPd) the unit appears as 1963:0049. IK's installer accepts either; dfu-util refuses a file whose ID does not match, so 1963:0049 is the safe choice.">.dfu USB ID
+      <select id="optPid">
+        <option value="73">1963:0049 (works with dfu-util)</option>
+        <option value="72">1963:0048 (as IK ships them)</option>
+      </select>
+    </label>
+  </section>
+
+  <section class="panel meter-panel">
+    <div class="meter-head">
+      <strong>Memory</strong>
+      <span id="meterText"></span>
+    </div>
+    <div id="meter" class="meter"></div>
+    <div id="meterLegend" class="legend"></div>
+  </section>
+
+  <section class="panel device">
+    <details id="deviceDetails" open>
+      <summary><strong>Device</strong> — flash directly over USB (Chrome / Edge) <span id="deviceSummary" class="muted"></span></summary>
+      <p class="muted small notice">Use at your own risk. Flashing replaces the sample memory of your UNO Drum, and this tool comes with no warranty; the author is not responsible for any loss or damage. Back up first with “Read samples from device”.</p>
+      <div class="steps">
+        <div class="step">
+          <div class="num">1</div>
+          <div>
+            <button id="btnMidi" title="Find the UNO Drum over USB-MIDI and ask it for its firmware version (it must be 1.0.3). The browser will ask you to allow MIDI access.">Connect UNO Drum (MIDI)</button>
+            <select id="midiPort" hidden></select>
+            <div id="midiStatus" class="muted small">Plug the UNO Drum in over USB and power it on.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="num">2</div>
+          <div>
+            <button id="btnBoot" disabled title="Put the UNO Drum into update mode (display shows UPd). Nothing is erased yet. Switch the unit off and on to leave update mode. Unlocks once step 1 has found firmware 1.0.3.">Enter update mode</button>
+            <div class="muted small">Display shows <b>UPd</b> (7-segment: U, P, lowercase d). (Same SysEx as UNO_Drum_Update_Mode.syx.)</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="num">3</div>
+          <div>
+            <button id="btnUsb" disabled title="Connect to the UNO Drum Bootloader (1963:0049) over USB. Only works while the display shows UPd. Unlocks once step 1 has found firmware 1.0.3.">Connect bootloader (USB)</button>
+            <div id="usbStatus" class="muted small">Only works while the display shows UPd. Pick “UNO Drum Bootloader” in the browser prompt.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="num">4</div>
+          <div>
+            <button id="btnFlash" class="danger" disabled title="Replace ALL samples on the unit with the pack on screen, then read them back and compare. Kits and patterns are not touched.">Flash pack to UNO Drum</button>
+            <button id="btnReadPcm" disabled title="Read the sample library currently on the device (backup)">Read samples from device</button>
+            <button id="btnRestore" disabled title="Flash IK's original sample library. You choose IK's Uno_Drum_lib.dfu (or a factory backup); anything else is refused.">Restore factory samples…</button>
+            <input id="fileFactory" type="file" accept=".dfu,.bin" hidden>
+            <div class="progress"><div id="progressBar"></div></div>
+            <div id="progressText" class="muted small"></div>
+          </div>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <main id="pads" class="pads"></main>
+
+  <section class="panel">
+    <details>
+      <summary><strong>Log</strong></summary>
+      <pre id="log" class="log"></pre>
+    </details>
+  </section>
+
+  <footer class="muted small">
+    Unofficial tool, not affiliated with IK Multimedia. Format: 12-bit signed, 32 kHz mono, ≤ 65,535 frames (2.048 s) per sample.
+    Keep a copy of your original pack (e.g. <code>Uno_Drum_lib.dfu</code>) so you can always go back.
+    <br>Use at your own risk. Flashing replaces the sample memory of your UNO Drum, and this tool comes with no warranty; the author is not responsible for any loss or damage. Back up first with “Read samples from device”.
+  </footer>
+
+  <dialog id="slotDialog">
+    <form method="dialog" class="slot-form" novalidate><!-- values are clamped in app.js; step attributes only set the spinner increments -->
+      <h3 id="dlgTitle">Sample</h3>
+      <p id="dlgSource" class="muted small"></p>
+      <canvas id="dlgWave" class="wave big"></canvas>
+      <div class="grid2">
+        <label title="Louder or quieter. If Normalise is on, the gain is added on top of the normalised level.">Gain (dB) <input id="dlgGain" type="number" step="0.5" value="0"></label>
+        <label title="Pack default follows the Normalise option at the top; On and Off override it for this sound only.">Normalise
+          <select id="dlgNormalize"><option value="global">Pack default</option><option value="on">On</option><option value="off">Off</option></select>
+        </label>
+        <label title="Pack default follows the Trim silence option at the top; On and Off override it for this sound only.">Trim silence
+          <select id="dlgTrim"><option value="global">Pack default</option><option value="on">On</option><option value="off">Off</option></select>
+        </label>
+        <label title="Cut the sound short. The UNO Drum allows at most 2.048 s per sound. A cut sound gets a short fade so it does not click.">Max length (s) <input id="dlgMax" type="number" step="0.01" min="0.01" max="2.048" value="2.048"></label>
+        <label title="A smooth fade over the end of the sound.">Fade out (ms) <input id="dlgFade" type="number" step="1" min="0" value="0"></label>
+        <label class="inline" title="Play the sound backwards."><input id="dlgReverse" type="checkbox"> Reverse</label>
+      </div>
+      <p id="dlgInfo" class="small"></p>
+      <menu>
+        <button id="dlgPlay" type="button">▶ Preview</button>
+        <button id="dlgReplace" type="button">Replace…</button>
+        <button id="dlgGenerate" type="button" title="Make a new sound for this slot with the sound generator">✨ Generate…</button>
+        <button id="dlgRemove" type="button" class="danger" title="Remove this slot (changes the pad's sample count)">Remove slot</button>
+        <span class="spacer"></span>
+        <button value="cancel">Cancel</button>
+        <button id="dlgApply" value="apply" class="primary">Apply</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="luckyDialog" aria-labelledby="luckyTitle">
+    <form method="dialog" class="slot-form" novalidate>
+      <h3 id="luckyTitle">🎲 Feeling Lucky</h3>
+      <p class="small">A whole new pack: 54 generated sounds, one in every standard slot (5 on each pad, 4 on the analog pads), fitted inside the pack's size limit. It replaces the pack, as <b>New</b> does.</p>
+      <div class="grid2">
+        <label title="Which generators the kit is made with, and how they are set">Style <select id="luckyStyle"></select></label>
+        <label title="How many of the sounds get effects (overdrive, bit crusher, small room), and how strong">Effects <select id="luckyFx"></select></label>
+      </div>
+      <p id="luckyAbout" class="muted small"></p>
+      <p id="luckyInfo" class="small" aria-live="polite"></p>
+      <menu>
+        <span class="spacer"></span>
+        <button id="luckyCancel" value="cancel">Cancel</button>
+        <button id="luckyGo" type="button" class="primary" title="Make the pack (a new roll of the dice each time)">🎲 Roll the dice</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="synthDialog" class="synth" aria-labelledby="synTitle">
+    <form method="dialog" class="slot-form" novalidate>
+      <h3 id="synTitle">Generate a sound</h3>
+      <div class="syn-head">
+        <label title="How the sound is made. The one this pad starts with is first; every one can be used on any pad.">Generator <select id="synEngine"></select></label>
+        <p id="synAbout" class="muted small"></p>
+      </div>
+      <canvas id="synWave" class="wave big"></canvas>
+      <div id="synParams" class="syn-params"></div>
+      <details id="synFxBox" class="syn-fx">
+        <summary>Effects <span id="synFxState" class="muted small">off</span> <span class="muted small">(after any generator; 🎲 Roll leaves them alone)</span></summary>
+        <div id="synFx" class="syn-params"></div>
+        <button id="synFxOff" type="button" class="small" title="Turn every effect off">Effects off</button>
+      </details>
+      <p id="synInfo" class="small"></p>
+      <menu>
+        <button id="synPlay" type="button" title="Play the sound as it will go into the slot (32 kHz, 12 bits)">▶ Preview</button>
+        <button id="synRoll" type="button" title="New random settings, and new noise, for every setting not locked with 🔒">🎲 Roll</button>
+        <button id="synReset" type="button" title="Back to this generator's starting settings for this pad (locks are kept)">Reset</button>
+        <label class="inline small" title="Play the sound each time a setting is changed"><input id="synAuto" type="checkbox" checked> Play on change</label>
+        <span class="spacer"></span>
+        <button value="cancel">Cancel</button>
+        <button id="synApply" value="apply" class="primary" title="Put the sound into the slot (replacing what is there)">Put in slot</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="helpDialog" class="help" aria-labelledby="helpTitle">
+    <div class="help-bar">
+      <h2 id="helpTitle">Help</h2>
+      <nav class="help-toc" aria-label="Help sections">
+        <a href="#" data-target="h-start">Quick start</a>
+        <a href="#" data-target="h-top">Top bar</a>
+        <a href="#" data-target="h-options">Options</a>
+        <a href="#" data-target="h-meter">Memory</a>
+        <a href="#" data-target="h-pads">Pads and sounds</a>
+        <a href="#" data-target="h-editor">Editing a sound</a>
+        <a href="#" data-target="h-synth">Generating sounds</a>
+        <a href="#" data-target="h-device">Device</a>
+        <a href="#" data-target="h-trouble">Troubleshooting</a>
+        <a href="#" data-target="h-changes">Change history</a>
+      </nav>
+      <button id="helpClose" type="button" class="icon" title="Close help (Esc)" aria-label="Close help">✕</button>
+    </div>
+    <div class="help-body" id="helpBody">
+      <p class="muted">Unofficial tool for making custom sample packs for the IK Multimedia UNO Drum. It runs entirely in your browser; nothing is uploaded. Hover over any control to see a short tip.</p>
+
+      <section id="h-start">
+        <h3>Quick start</h3>
+        <ol>
+          <li><b>Start a pack.</b> Press <b>Open pack…</b> and choose a <code>.dfu</code> (for example IK's <code>Uno_Drum_lib.dfu</code>) to change a few sounds, or press <b>New</b> for an empty one, or <b>🎲 Feeling Lucky</b> for a whole pack of generated sounds.</li>
+          <li><b>Add sounds.</b> Drag audio files onto a sound or a pad (WAV, AIFF, FLAC, MP3, OGG, M4A). Click a sound to edit it.</li>
+          <li><b>Watch the Memory bar.</b> The UNO Drum has very little sample memory. The tool will not export or flash a pack that is too big.</li>
+          <li><b>Get it onto the unit.</b> Either <b>Export .dfu</b> and use IK's installer, or flash straight from the browser in the <b>Device</b> panel (Chrome or Edge).</li>
+        </ol>
+        <p class="small">Before flashing for the first time, use <b>Read samples from device</b> to save a backup of what is on the unit now.</p>
+      </section>
+
+      <section id="h-top">
+        <h3>Top bar</h3>
+        <figure>
+          <img class="help-light" data-src="img/help/topbar-light.png" width="1285" height="57" alt="The top bar with the pack name box and the New, Open pack, Export .dfu, Export WAVs, theme and Help buttons">
+          <img class="help-dark" data-src="img/help/topbar-dark.png" width="1285" height="57" alt="The top bar with the pack name box and the New, Open pack, Export .dfu, Export WAVs, theme and Help buttons">
+        </figure>
+        <dl>
+          <dt>Pack name</dt><dd>Stored inside the exported <code>.dfu</code> (so it comes back when you reopen the file) and used for the file name.</dd>
+          <dt>New</dt><dd>Starts an empty pack with the standard layout. Asks first, because unsaved changes are lost.</dd>
+          <dt>Open pack…</dt><dd>Opens a <code>.dfu</code> sound pack or a raw <code>.bin</code> library and shows all of its sounds. You can also drop a <code>.dfu</code> onto the page.</dd>
+          <dt>Export .dfu</dt><dd>Downloads the pack as a <code>.dfu</code> file, checked against its own checksums before it is handed to you.</dd>
+          <dt>Export WAVs</dt><dd>Downloads every sound as a 16-bit WAV in a <code>.zip</code>, plus a <code>pack.json</code> that the command-line tool can rebuild from.</dd>
+          <dt>?</dt><dd>Opens this help.</dd>
+          <dt>☾ / ☀</dt><dd>Switches between the light and dark theme. The choice is remembered.</dd>
+        </dl>
+      </section>
+
+      <section id="h-options">
+        <h3>Options</h3>
+        <figure>
+          <img class="help-light" data-src="img/help/options-light.png" width="1049" height="110" alt="The options row: Normalise, Trim silence, Dither to 12-bit, Size limit and .dfu USB ID">
+          <img class="help-dark" data-src="img/help/options-dark.png" width="1049" height="110" alt="The options row: Normalise, Trim silence, Dither to 12-bit, Size limit and .dfu USB ID">
+        </figure>
+        <p class="small">Normalise, Trim silence and Dither only change sounds you imported or edited. Sounds taken unchanged from an opened pack are never altered; they stay bit-for-bit identical.</p>
+        <dl>
+          <dt>Normalise</dt><dd>Scales each imported sound so its loudest point reaches the chosen level. The factory sounds peak at about −3 dBFS, so that is the default. "Off" keeps your source level. A single sound can override this in its editor.</dd>
+          <dt>Trim silence</dt><dd>Cuts quiet lead-in and tail (below −60 dB) from imported sounds, so each starts on the hit and no memory is wasted on silence.</dd>
+          <dt>Dither to 12-bit</dt><dd>The UNO Drum stores sounds as 12-bit. Dither adds a very small amount of noise before rounding, which avoids gritty distortion on quiet tails. Leave it on.</dd>
+          <dt>Size limit</dt><dd>The most memory a pack may use. <b>782,948 bytes</b> is the size of the largest official pack and is proven on real units. The whole sample area is <b>786,432 bytes</b>, but sizes between the two have not been tried.</dd>
+          <dt>.dfu USB ID</dt>
+          <dd>Only affects <b>exported <code>.dfu</code> files</b>, not the Flash button. Every <code>.dfu</code> file carries the USB vendor:product ID of the device it is meant for. IK's files say <code>1963:0048</code> (the unit in normal use), but in update mode (display shows <b>UPd</b>) the unit appears as <code>1963:0049</code>.
+            IK's own installer accepts either. <b>dfu-util</b> refuses a file whose ID does not match, so <b>1963:0049</b> is the safe choice and the default.</dd>
+        </dl>
+      </section>
+
+      <section id="h-meter">
+        <h3>Memory</h3>
+        <figure>
+          <img class="help-light" data-src="img/help/meter-light.png" width="1064" height="86" alt="The memory bar, coloured by pad, with the bytes used and free">
+          <img class="help-dark" data-src="img/help/meter-dark.png" width="1064" height="86" alt="The memory bar, coloured by pad, with the bytes used and free">
+        </figure>
+        <p>The bar shows how much of the size limit is used, with one coloured section per pad (hover over a section to see its size). The text gives the bytes used, the total length of audio, and how much room is left.</p>
+        <p>Sounds cost about <b>48,000 bytes per second</b> of audio (12 bits per sample at 32,000 samples per second), plus 8 bytes per sound. If the pack goes over the limit, a red marker appears and Export and Flash are refused until you shorten or remove something.</p>
+      </section>
+
+      <section id="h-pads">
+        <h3>Pads and sounds</h3>
+        <p>The 12 pads match the hardware: top row Tom 1, Tom 2, Rim, Cowbell, Ride, Cymbal; bottom row Kick 1, Kick 2, Snare, Closed Hat, Open Hat, Clap. The pad colours are the same in both themes.</p>
+        <figure>
+          <img class="help-light" data-src="img/help/pad-light.png" width="347" height="405" alt="A pad card showing five numbered sounds with waveforms">
+          <img class="help-dark" data-src="img/help/pad-dark.png" width="347" height="405" alt="A pad card showing five numbered sounds with waveforms">
+        </figure>
+        <ul>
+          <li>The <b>number</b> on each sound is the number shown on the unit when you turn the DATA knob.</li>
+          <li><b>▶</b> plays the sound exactly as the unit will (12-bit, 32 kHz). <b>✎</b> opens the editor. <b>✕</b> clears the sound (it becomes silent).</li>
+          <li><b>Drop a file on a sound</b> to put it there (further files fill the following sounds). <b>Drop on the pad card</b> to fill only that pad's empty sounds, in order; nothing is overwritten. Click an empty sound to pick a file.</li>
+        </ul>
+        <figure>
+          <img class="help-light" data-src="img/help/pad-analog-light.png" width="347" height="386" alt="An analog pad card: a green An row, then sounds numbered 2 to 5">
+          <img class="help-dark" data-src="img/help/pad-analog-dark.png" width="347" height="386" alt="An analog pad card: a green An row, then sounds numbered 2 to 5">
+        </figure>
+        <ul>
+          <li>On the six bottom-row pads, sound 1 is the <b>analog voice</b> ("An" in green). It is made by the analog circuit, so it is not part of the pack and only sounds 2 to 5 are stored.</li>
+          <li><b>+ Add sample slot</b> adds more sounds to a pad. Official packs use 5 sounds (4 on the analog pads) and that is the sensible default. In a test on a real unit, 15 sounds on one pad all played from the pad and from a pattern, but the display only names sounds 1 to 9 (10 shows blank, 11 and up show a lone "1"), and the sample memory is small.</li>
+          <li>Empty sounds are silent on the device. The tool tells you when you flash or export with empty sounds.</li>
+          <li>Under each sound: its length and size, then <b class="mark-new">new</b> for a sound put into a slot that was empty when the pack was opened or started, or <b class="mark-edited">edited</b> for a sound from the opened pack that was changed, replaced or cleared. Sounds just as they came in the pack have no mark. The marks start again when you start a new pack, open one, or read the samples from the unit.</li>
+        </ul>
+      </section>
+
+      <section id="h-editor">
+        <h3>Editing a sound</h3>
+        <figure>
+          <img class="help-light" data-src="img/help/editor-light.png" width="620" height="388" alt="The sound editor with a waveform and the gain, normalise, trim, max length, fade out and reverse controls">
+          <img class="help-dark" data-src="img/help/editor-dark.png" width="620" height="388" alt="The sound editor with a waveform and the gain, normalise, trim, max length, fade out and reverse controls">
+        </figure>
+        <p>Click a sound, or its ✎ button. Settings apply to the original audio, so you can change your mind without losing quality. They only apply to imported or edited sounds.</p>
+        <dl>
+          <dt>Gain (dB)</dt><dd>Makes the sound louder or quieter. If Normalise is on, the gain is added on top of the normalised level.</dd>
+          <dt>Normalise</dt><dd><b>Pack default</b> follows the Normalise option at the top; <b>On</b> and <b>Off</b> override it for this sound only.</dd>
+          <dt>Trim silence</dt><dd>The same, for the Trim silence option.</dd>
+          <dt>Max length (s)</dt><dd>Cuts the sound short. The UNO Drum's limit is 2.048 s per sound. Sounds that are cut get a short fade so they do not click.</dd>
+          <dt>Fade out (ms)</dt><dd>A smooth fade over the end of the sound.</dd>
+          <dt>Reverse</dt><dd>Plays the sound backwards.</dd>
+          <dt>▶ Preview</dt><dd>Plays the result as the unit will play it.</dd>
+          <dt>Replace…</dt><dd>Swaps in a different audio file.</dd>
+          <dt>Remove slot</dt><dd>Deletes the slot, which changes the pad's sound count.</dd>
+          <dt>Apply / Cancel</dt><dd>Apply keeps your changes; Cancel discards them.</dd>
+        </dl>
+      </section>
+
+      <section id="h-synth">
+        <h3>Generating sounds</h3>
+        <figure>
+          <img class="help-light" data-src="img/help/synth-light.png" width="760" height="728" alt="The sound generator with the Membrane tom generator, its sliders and locks, and the Effects box open">
+          <img class="help-dark" data-src="img/help/synth-dark.png" width="760" height="728" alt="The sound generator with the Membrane tom generator, its sliders and locks, and the Effects box open">
+        </figure>
+        <p>Instead of importing audio, any slot can get a sound made by the built-in sound generator: press its <b>✨</b> button (or <b>✨ Generate…</b> in the sound editor). Each pad starts with the generator best suited to it, and every generator can be used on any pad. The sounds are made at four times the unit's sample rate and then filtered down to 32 kHz, so they are clean all the way up to the top of what the unit can play. A generated sound is shown with ✨ before its name, and ✨ on it opens its settings again.</p>
+        <dl>
+          <dt>Generator</dt><dd>How the sound is made (see the list below). Changing it starts that generator's own settings.</dd>
+          <dt>Sliders</dt><dd>The generator's settings. Pitches and times move in steps that sound even (a ratio per step), named choices and whole numbers one at a time, the other settings in equal steps. A pitch shows its nearest note too (A4 = 440 Hz), handy for tuned percussion and melodic sounds. The sound is made again as you move a slider, and with <b>Play on change</b> on it plays when you let go.</dd>
+          <dt>🔒</dt><dd>Locks a setting, so 🎲 Roll and Reset leave it as it is.</dd>
+          <dt>🎲 Roll</dt><dd>New random settings for every setting that is not locked, within ranges that suit the pad, and new noise. Roll until you hear something you like, lock what you like about it, and roll again.</dd>
+          <dt>Reset</dt><dd>Back to the generator's starting settings for this pad (the locked ones stay).</dd>
+          <dt>Size</dt><dd>Under the sliders: the sound's length and size, and how much of the size limit the pack would use with it. Long sounds cost memory (about 48 KB a second): a two-second cymbal costs as much as six or seven kicks, so shorten the decay where you can. The unit's own Decay knob shortens a sound further when it plays.</dd>
+          <dt>Put in slot</dt><dd>Puts the sound into the slot, replacing what was there. It then behaves like an imported sound: the sound editor's gain, trim, length and fade apply to it, and the Normalise and Dither options too. Cancel leaves the slot as it was.</dd>
+        </dl>
+        <h4>🎲 Feeling Lucky</h4>
+        <figure>
+          <img class="help-light" data-src="img/help/lucky-light.png" width="560" height="234" alt="The Feeling Lucky dialog with Style and Effects and the Roll the dice button">
+          <img class="help-dark" data-src="img/help/lucky-dark.png" width="560" height="234" alt="The Feeling Lucky dialog with Style and Effects and the Roll the dice button">
+        </figure>
+        <p>Makes a whole pack in one go: 54 generated sounds, one in every standard slot (5 on each pad, 4 on the analog pads). It replaces the pack, as <b>New</b> does, and asks first if there are unsaved changes. Every press is a new roll of the dice; any sound in it can then be changed with its ✨ button, like any other generated sound.</p>
+        <dl>
+          <dt>Style</dt><dd><ul><li><b>Drums</b>: A drum kit first: the drum generators, with now and then a plucked or struck sound on the toms, rim and cowbell.</li><li><b>Electronic</b>: Drum machine sounds: smooth toms, pitch-drop kicks, metallic hats, with FM, low-pass gate plucks and the odd zap.</li><li><b>Eclectic</b>: Tuned and organic: marimbas, bars, glass, bells, plucks, low-pass gate bongos and beatbox voices in one key, around a drum kit.</li><li><b>Experimental</b>: Zaps, ring modulators, combs, chip noise, random blips and robot voices, in the roles of a kit: still kicks low and hats short.</li><li><b>Random bag</b>: Every sound picks one of the four styles, and now and then any generator at all.</li></ul></dd>
+          <dt>Effects</dt><dd>Off (dry), Low, Medium, High: from none, to a few sounds with a little overdrive, crushing or room, to most sounds with strong ones.</dd>
+        </dl>
+        <p>Whatever makes them, the sounds keep to their pads' roles: kicks low, closed hats short, cymbals the longest. Pitched sounds are tuned to one key and scale for the whole pack (the log says which), except in Experimental. The size limit allows about 16 seconds of sound in all, so about 0.3 s a sound on average: where the pack would be too big, the longest sounds are made again with shorter decays.</p>
+        <h4>Drums</h4>
+        <dl>
+          <dt>Pitch-drop kick</dt><dd>A sine (or a rounder triangle) that drops fast from a high pitch to a low one, with a click on the front and some drive. <span class="muted">Starts on: Kick 1. Settings: Pitch, Drop, Drop time, Decay, Triangle, Click, Drive.</span></dd>
+          <dt>Ringing kick</dt><dd>A resonant filter struck once: it rings at its pitch and dies away, bending down a little at the start. A long, round boom. <span class="muted">Starts on: Kick 2. Settings: Pitch, Decay, Bend, Punch, Drive.</span></dd>
+          <dt>Tone and noise snare</dt><dd>Two detuned sines for the drum, band-passed noise for the wires, each with its own decay. <span class="muted">Starts on: Snare. Settings: Body pitch, Body decay, Snappy, Wire decay, Wire tone, Bend, Drive.</span></dd>
+          <dt>Membrane tom</dt><dd>The partials of a round drumhead, at their real ratios, with a pitch bend and a stick noise. Overtones at 0 gives a smooth electronic tom. <span class="muted">Starts on: Tom 1, Tom 2. Settings: Pitch, Decay, Bend, Overtones, Stick.</span></dd>
+          <dt>Metal hat</dt><dd>Six square waves at unrelated pitches (a metallic clang) or noise, band-passed and high-passed, with a short (closed) or long (open) decay. <span class="muted">Starts on: Closed Hat, Open Hat. Settings: Decay, Tone, Brightness, Metal / noise, Metal pitch, Resonance.</span></dd>
+          <dt>Metal cymbal</dt><dd>The metallic bank and noise in two bands (a lower body that dies first, a bright wash that lasts), with a bell for rides. <span class="muted">Starts on: Ride, Cymbal. Settings: Decay, Tone, Metal / noise, Body, Bell, Bell pitch, Metal pitch.</span></dd>
+          <dt>Two-square bell</dt><dd>Two square waves about a fifth apart, band-passed, with a fast knock and a longer ring. <span class="muted">Starts on: Cowbell. Settings: Pitch, Interval, Decay, Tone, Knock.</span></dd>
+          <dt>Pinged resonator</dt><dd>A high, short ringing filter with a click: rimshot, claves, woodblock. <span class="muted">Starts on: Rim. Settings: Pitch, Decay, Body, Click.</span></dd>
+          <dt>Multi-burst clap</dt><dd>Band-passed noise struck a few times a few milliseconds apart, as several hands do, then a softer tail. <span class="muted">Starts on: Clap. Settings: Claps, Spread, Tone, Resonance, Tail, Tail decay.</span></dd>
+        </dl>
+        <h4>FM</h4>
+        <dl>
+          <dt>FM percussion</dt><dd>Two-operator FM: a modulator bends the carrier's wave, and its depth falls fast, so the hit starts bright and clangy and settles to a purer tone. High ratios give bells and metal; feedback, grit and then chaos. <span class="muted">Settings: Pitch, Ratio, Depth, Depth decay, Drop, Drop time, Decay, Feedback.</span></dd>
+        </dl>
+        <h4>Chip</h4>
+        <dl>
+          <dt>Chip voice</dt><dd>The voices of 8-bit game consoles: narrow and square pulses, a stepped triangle, and shift-register noise whose short mode loops into a metallic buzz. The volume moves in 16 steps, as on the old chips; sweeps and arpeggios make blips, jumps and jingles. <span class="muted">Settings: Wave, Pitch, Sweep, Sweep time, Decay, Arpeggio, Arpeggio step.</span></dd>
+        </dl>
+        <h4>Modelled</h4>
+        <dl>
+          <dt>Struck object</dt><dd>Modal synthesis: the ringing modes of a real object, each one a resonator, struck by a mallet. Choose a metal bar, marimba, glass, bell, plate or wood block; hardness, strike position and damping shape the hit. <span class="muted">Settings: Object, Pitch, Decay, Damping, Hardness, Strike position.</span></dd>
+          <dt>Plucked string / drum</dt><dd>A short delay line fed back through a soft filter (the Karplus-Strong method). With Drum at 0 it is a plucked string; turned up, random sign flips in the loop make it a snare-like drum, then a burst of noise. <span class="muted">Settings: Pitch, Drum, Decay, Brightness, Pick.</span></dd>
+        </dl>
+        <h4>Modular / FX</h4>
+        <dl>
+          <dt>Low-pass gate</dt><dd>An oscillator through a filter and an amplifier that open and close together, as a vactrol does: a soft, woody, natural pluck (the "bongo" of West Coast synths). Fold adds harmonics with a wavefolder. <span class="muted">Settings: Pitch, Fold, Decay, Resonance, Brightness, Bend.</span></dd>
+          <dt>Laser zap</dt><dd>A tone sweeping from one pitch to another in a flash: lasers and pew-pews downwards, risers upwards. The sweep can move in octaves (curved) or in hertz (straight), sine to square. <span class="muted">Settings: Start pitch, End pitch, Sweep time, Octaves / hertz, Wave, Decay.</span></dd>
+          <dt>Ring modulator</dt><dd>Two tones multiplied together: only their sum and difference are heard, so even plain pitches turn into clangs, robots and broken bells. The modulator can fade first, leaving the plain tone. <span class="muted">Settings: Pitch, Ratio, Modulator decay, Decay, Drop, Noise.</span></dd>
+          <dt>Random blips</dt><dd>A sample-and-hold run: a few random pitches in quick succession, the bubbling computer sound of modular synths. Every roll of the dice picks new notes; Scale keeps them in tune. <span class="muted">Settings: Notes, Speed, Centre pitch, Range, Scale, Glide, Wave, Note decay.</span></dd>
+          <dt>Comb robot</dt><dd>A burst of noise or a click into a comb filter: a very short delay fed back on itself rings at a pitch, hollow and metallic. Sweep it for flanged zaps. <span class="muted">Settings: Pitch, Feedback, Sweep, Sweep time, Burst, Noise / click, Damping.</span></dd>
+        </dl>
+        <h4>Voice</h4>
+        <dl>
+          <dt>Formant voice</dt><dd>Formant synthesis, as in speech synthesisers: a buzz of pulses (the vocal folds) or breath, shaped into a vowel by five resonant filters (the formants), with a consonant in front. Not words: one syllable, as a beatbox makes it: "boom", "ka", "tss", "doh", or a sung "Ooo". Human is soft and wobbly, robot a hard, steady buzz. <span class="muted">Settings: Consonant, Vowel, To vowel, Glide time, Pitch, Pitch drop, Vibrato, Robot / human, Breath, Formant shift, Decay.</span></dd>
+        </dl>
+        <h4>Effects</h4>
+        <p>The <b>Effects</b> box under the sliders works after any generator, and 🎲 Roll leaves it alone. It has three effects, each with its own title and slider colour, in the order they work on the sound. All start off; <b>Effects off</b> turns them all off again.</p>
+        <dl>
+          <dt>Overdrive <span class="muted small">(red)</span></dt><dd><ul><li><b>Drive</b>: Warm saturation with even harmonics, as a warm amplifier adds.</li></ul></dd>
+          <dt>Bit crusher <span class="muted small">(green)</span></dt><dd><ul><li><b>Bits</b>: Fewer bits: grit, then noise, then a buzz (12 = off, the unit's own depth).</li><li><b>Rate</b>: A lower sample rate held step by step: metallic, aliased crunch (32 kHz = off).</li></ul></dd>
+          <dt>Small room <span class="muted small">(blue)</span></dt><dd><ul><li><b>Mix</b>: How much of the room is heard (0 = off).</li><li><b>Size</b>: Small and boxy to medium.</li><li><b>Decay</b>: How long the room rings on (this adds to the sound's length).</li></ul></dd>
+        </dl>
+        <p class="small">The generators use long-published ways of making sounds: pitch-swept oscillators, struck resonant filters, banks of square waves, filtered noise, FM, simple sound-chip waves, modal and plucked-string models, modular-style folding, ring modulation and combs, and formant synthesis for voices. The settings of a generated sound are kept while the page is open; saving them to a file (to share a kit as its settings) is planned for later.</p>
+      </section>
+
+      <section id="h-device">
+        <h3>Device</h3>
+        <p>Flashes the pack straight to the UNO Drum over USB. This needs Chrome or Edge on a computer, with the page opened from a secure address: <code>https://</code> (a web site) or <code>http://localhost</code> (run <code>node serve.js</code>). Only the sample area is written; kits, patterns and settings are not touched.</p>
+        <figure>
+          <img class="help-light" data-src="img/help/device-light.png" width="1064" height="341" alt="The Device panel with four numbered steps">
+          <img class="help-dark" data-src="img/help/device-dark.png" width="1064" height="341" alt="The Device panel with four numbered steps">
+        </figure>
+        <ol>
+          <li><b>Connect UNO Drum (MIDI).</b> Plug in and switch on the unit, then allow MIDI access when the browser asks. The unit's firmware version is shown exactly as the unit reports it. This tool works only with firmware <b>1.0.3</b> (the unit answers “01.03”), the only version it has been tested with. With any other version, or no answer, the next steps stay locked: update the unit with IK's firmware updater, then connect again.</li>
+          <li><b>Enter update mode.</b> Puts the unit into its update mode. The display shows <b>UPd</b> (U, P and a lowercase d). Nothing is erased yet. To leave update mode without flashing, switch the unit off and on.</li>
+          <li><b>Connect bootloader (USB).</b> Only works while the display shows UPd. In the browser's prompt, choose the <b>UNO Drum Bootloader</b> (<code>1963:0049</code>). The bootloader cannot tell the firmware version, so this step needs step 1's answer from the same visit: if the page was reloaded while the unit shows UPd, switch the unit off and on and start again at step 1.</li>
+          <li><b>Flash, read or restore.</b> These unlock once step 3 succeeds:
+            <ul>
+              <li><b>Flash pack to UNO Drum</b> replaces ALL samples on the unit with the pack on screen, then reads them back and compares. Switch the unit off and on afterwards.</li>
+              <li><b>Read samples from device</b> saves what is on the unit now as a <code>.dfu</code> backup, and offers to open it.</li>
+              <li><b>Restore factory samples…</b> flashes IK's original samples. Choose IK's <code>Uno_Drum_lib.dfu</code>, or a backup taken while the factory samples were on the unit. Any other file is refused, so the wrong file cannot be flashed by mistake.</li>
+            </ul>
+          </li>
+        </ol>
+        <p class="small"><b>Use at your own risk.</b> This tool comes with no warranty, and the author is not responsible for any loss or damage. It has been tested on one UNO Drum (firmware 1.0.3), not on every unit.</p>
+        <p class="small">If a flash is interrupted, the old samples may be partly erased. Flash a known-good pack (for example the factory one) before using the unit. Do not unplug it while flashing.</p>
+      </section>
+
+      <section id="h-trouble">
+        <h3>Troubleshooting</h3>
+        <dl>
+          <dt>"No UNO Drum MIDI port found"</dt><dd>Check the USB cable (it must carry data) and that the unit is switched on, then press Connect again.</dd>
+          <dt>"Firmware version query got no reply"</dt><dd>The unit sometimes does not answer, for example just after it is switched on. Press <b>Connect UNO Drum (MIDI)</b> again to ask again: update mode and flashing unlock once it answers with firmware 1.0.3.</dd>
+          <dt>"Not 1.0.3"</dt><dd>The unit has other firmware. This tool works only with 1.0.3, the version it was tested with: update the unit with IK's firmware updater, then press <b>Connect UNO Drum (MIDI)</b> again.</dd>
+          <dt>The USB list is empty</dt><dd>The unit is not in update mode. Use step 2 first; the display must show UPd.</dd>
+          <dt>"Access denied" / cannot open the bootloader</dt><dd>Something else may be using the device, or the system has no driver for it. Use IK's own installer instead (export the <code>.dfu</code>, rename it <code>Uno_Drum_lib.dfu</code>).</dd>
+          <dt>The unit still plays the old sounds</dt><dd>Switch it off and on after flashing. The tool does not restart the unit.</dd>
+          <dt>Something went wrong</dt><dd>The <b>Log</b> at the bottom of the page lists everything the tool did and every reply from the unit, and is also written to the browser's developer console.</dd>
+        </dl>
+      </section>
+      <section id="h-changes">
+        <h3>Change history</h3>
+        <p class="small">What changed in each version (the version is in the title bar), newest first.</p>
+        <div id="changesBody" class="changes"><p class="muted small">Loading…</p></div>
+      </section>
+    </div>
+  </dialog>
+
+  <script src="js/format.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/synth.js"></script>
+  <script src="js/lucky.js"></script>
+  <script src="js/dfuse.js"></script>
+  <script src="js/midi.js"></script>
+  <script src="js/zip.js"></script>
+  <script src="js/changes.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

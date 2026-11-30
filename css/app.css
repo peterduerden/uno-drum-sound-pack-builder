@@ -1,0 +1,185 @@
+/*
+ * Themes are based on the UNO Drum itself: the white body with orange controls (light) and the black pad
+ * area with grey pads (dark). The 12 pad colours (rainbow) are set in app.js and are the same in both.
+ * <html data-theme="light|dark"> is set by the script in index.html's <head> and by the toggle button.
+ */
+:root, :root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121213; --panel: #1b1b1d; --panel2: #2a2a2d; --line: #3b3b3f; --text: #ececec; --muted: #a0a0a5;
+  --topbar: #0a0a0b; --accent: #f7861e; --accent2: #ffb061; --on-accent: #111;
+  --ok: #3ccf7a; --warn: #f5c542; --bad: #ff5a5c; --wave: #f7861e; --wave-empty: #4a4a4e;
+  --logo-bg: #f7861e; --logo-fg: #111; --analog-bg: #25382b; --analog-fg: #3ccf7a;
+  --danger-line: #7a2e2e; --danger-hover: #5a1f1f; --backdrop: rgba(0, 0, 0, .6);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #e9e9e7; --panel: #f8f8f6; --panel2: #e4e4e1; --line: #cfcfcb; --text: #232323; --muted: #6b6b6b;
+  --topbar: #ffffff; --accent: #f7861e; --accent2: #c96a0c; --on-accent: #111;
+  --ok: #1a8f4d; --warn: #a85f00; --bad: #c62828; --wave: #d9650a; --wave-empty: #bdbdb8;
+  --logo-bg: #111; --logo-fg: #f7861e; --analog-bg: #d9f0e1; --analog-fg: #1a8f4d;
+  --danger-line: #d98c8c; --danger-hover: #fbe3e3; --backdrop: rgba(0, 0, 0, .35);
+}
+:root {
+  --radius: 10px; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px; }
+h1 { font-size: 18px; margin: 0; } h3 { margin: 0 0 6px; }
+code { background: var(--panel2); padding: 1px 4px; border-radius: 4px; }
+.muted { color: var(--muted); } .small { font-size: 12px; }
+button, select, input[type=text], input[type=number] {
+  background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; font: inherit;
+}
+button { cursor: pointer; } button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+button.danger { border-color: var(--danger-line); } button.danger:not(:disabled):hover { background: var(--danger-hover); }
+button.icon { width: 34px; padding: 4px 0; font-size: 17px; line-height: 1; }
+input[type=number] { width: 90px; }
+
+/* The top bar, as the UNO Drum Editor's: sticky (it stays at the top while the page scrolls under it), the logo, the buttons and the
+   pack name all --bar-h high (Help and theme square). The logo is the first word of the h1; the rest of the title gives way (…) before
+   the buttons drop to a row of their own. */
+.topbar { position: sticky; top: 0; z-index: 20; --bar-h: 32px; display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; justify-content: space-between; padding: 12px 18px; border-bottom: 1px solid var(--line); background: var(--topbar); }
+.brand { display: flex; gap: 12px; align-items: center; height: var(--bar-h); min-width: 0; flex: 1 1 0; }
+.brand h1 { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.brand h1 > .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.brand .version { font-weight: 400; color: var(--muted); }
+.logo { flex: none; display: inline-flex; align-items: center; justify-content: center; height: var(--bar-h); padding: 0 8px; background: var(--logo-bg); color: var(--logo-fg); font-weight: 800; border-radius: 8px; letter-spacing: 1px; }
+/* centre the capitals themselves: trim the line box to cap height and baseline (UNO has no descenders), and take back the letter
+   spacing after the last letter */
+.logo > span { display: block; text-box: trim-both cap alphabetic; margin-right: -1px; font-size: 16px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.topbar .actions button, .topbar .actions input[type=text] { height: var(--bar-h); padding-block: 0; }
+.topbar button.icon { width: var(--bar-h); padding: 0; }
+.packname { display: flex; gap: 6px; align-items: center; color: var(--muted); }
+.packname input { width: 170px; }
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); margin: 12px 18px; padding: 10px 14px; }
+.options { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; }
+.options label { display: flex; gap: 6px; align-items: center; }
+
+.meter-head { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.meter { position: relative; height: 18px; background: var(--panel2); border-radius: 9px; overflow: hidden; display: flex; }
+.meter .seg { height: 100%; } .meter .over { position: absolute; right: 0; top: 0; bottom: 0; width: 4px; background: var(--bad); }
+.legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; font-size: 11px; color: var(--muted); }
+.legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.meter-text-over { color: var(--bad); font-weight: 600; }
+
+.device summary { cursor: pointer; }
+.device .notice { margin: 8px 0 0; }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 10px; }
+.step { display: flex; gap: 10px; background: var(--panel2); border-radius: 8px; padding: 10px; }
+.step .num { flex: 0 0 26px; height: 26px; border-radius: 50%; background: var(--line); display: grid; place-items: center; font-weight: 700; }
+.step button { margin: 0 6px 6px 0; }
+.progress { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+.progress div { height: 100%; width: 0; background: var(--accent); transition: width .1s; }
+
+.pads { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; margin: 12px 18px; }
+.group-title { grid-column: 1 / -1; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; margin-top: 4px; }
+.pad { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; }
+.pad.drop, .slot.drop { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.pad-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.pad-head b { font-size: 15px; } .pad-head .tag { font-size: 11px; color: var(--muted); }
+/* name across the top (over the buttons too, so long names fit); waveform and size under it, buttons beside those */
+.slot { display: grid; grid-template-columns: 26px 1fr auto; grid-template-rows: auto auto auto; gap: 0 8px; align-items: center; padding: 4px; border-radius: 6px; }
+.slot:hover { background: var(--panel2); }
+.slot .lbl { width: 26px; height: 22px; border-radius: 5px; background: var(--panel2); display: grid; place-items: center; font-weight: 700; font-size: 12px; }
+.slot.analog .lbl { background: var(--analog-bg); color: var(--analog-fg); }
+.slot .lbl { grid-column: 1; grid-row: 2 / 4; } /* level with the buttons */
+.slot .mid { display: contents; } /* its parts sit in the row's grid; clicks on them still reach it */
+.slot .mid > * { min-width: 0; cursor: pointer; grid-column: 2; }
+.slot .mid > .name { grid-column: 2 / 4; grid-row: 1; }
+.slot .mid > .wave { grid-row: 2; }
+.slot .mid > .meta { grid-row: 3; }
+.slot .btns { grid-column: 3; grid-row: 2 / 4; }
+.slot .name { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slot .meta { font-size: 11px; color: var(--muted); }
+.slot .meta .warn { color: var(--warn); }
+.pad-warn { color: var(--warn); } /* more or fewer sounds than official packs: yellow, as the editor's warnings */
+#midiStatus.fw-bad { color: var(--bad); } /* not firmware 1.0.3, or no version reply: update mode and flashing stay locked */
+.slot .btns { display: flex; gap: 4px; }
+.slot .btns button { width: 22px; height: 22px; padding: 0; font-size: 12px; display: grid; place-items: center; }
+.slot .btns button .mirror { display: inline-block; transform: scaleX(-1); }
+/* clear: red, as the editor's delete buttons */
+.slot .btns button.del { background: transparent; border-color: var(--bad); color: var(--bad); }
+.slot .btns button.del:hover:not(:disabled) { background: var(--danger-hover); }
+.slot .meta .mark-new, .help-body .mark-new { color: var(--ok); }
+.slot .meta .mark-edited, .help-body .mark-edited { color: var(--accent); }
+.slot.empty .name { color: var(--muted); font-style: italic; }
+.slot.analog .name { color: var(--muted); }
+canvas.wave { width: 100%; height: 26px; display: block; }
+canvas.wave.big { height: 90px; background: var(--panel2); border-radius: 6px; margin: 8px 0; }
+.pad .add { margin-top: 6px; font-size: 12px; padding: 3px 8px; }
+.pad .padsize { font-size: 11px; color: var(--muted); }
+
+.log { max-height: 220px; overflow: auto; font-size: 12px; white-space: pre-wrap; margin: 8px 0 0; }
+footer { margin: 16px 18px 30px; }
+
+dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px; width: min(620px, 94vw); }
+dialog::backdrop { background: var(--backdrop); }
+.slot-form .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.slot-form label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.slot-form label.inline { justify-content: flex-start; }
+.slot-form menu { display: flex; gap: 8px; padding: 0; margin: 14px 0 0; }
+.slot-form .spacer { flex: 1; }
+.slot-form menu { flex-wrap: wrap; align-items: center; }
+
+/* the sound generator */
+dialog.synth { width: min(760px, 96vw); }
+.syn-head { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+.syn-head label { flex: none; }
+.syn-head p { margin: 0; flex: 1 1 260px; }
+.syn-params { display: grid; grid-template-columns: max-content 1fr 7.5em 30px; gap: 6px 10px; align-items: center; }
+.syn-params .syn-name { font-size: 13px; }
+.syn-params input[type=range] { width: 100%; accent-color: var(--accent); }
+.syn-params output { font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; color: var(--muted); }
+.syn-params button.lock { width: 30px; height: 26px; padding: 0; font-size: 13px; opacity: .45; }
+.syn-params button.lock.on { opacity: 1; border-color: var(--accent); }
+#synInfo .warn { color: var(--warn); }
+.syn-fx { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.syn-fx summary { cursor: pointer; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.syn-fx-title { grid-column: 1 / -1; font-size: 12px; font-weight: 600; border-left: 3px solid; padding-left: 6px; margin-top: 4px; }
+.syn-fx #synFxOff { margin-top: 6px; padding: 3px 10px; }
+#synEngine optgroup { font-style: normal; color: var(--muted); }
+
+/* Help dialog */
+dialog.help { width: min(900px, 96vw); max-height: 92vh; padding: 0; display: none; flex-direction: column; overflow: hidden; }
+dialog.help[open] { display: flex; }
+.help-bar { display: flex; gap: 14px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--topbar); }
+.help-bar h2 { margin: 0; font-size: 17px; }
+.help-toc { display: flex; flex-wrap: wrap; gap: 4px 12px; flex: 1; font-size: 13px; }
+.help-toc a { color: var(--accent2); text-decoration: none; } .help-toc a:hover { text-decoration: underline; }
+.help-body { overflow-y: auto; padding: 4px 22px 22px; line-height: 1.5; }
+.help-body h3 { margin: 22px 0 8px; padding-top: 6px; font-size: 16px; border-top: 1px solid var(--line); }
+.help-body section:first-of-type h3 { border-top: 0; }
+.help-body figure { margin: 10px 0; }
+.help-body figure img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+.help-body dl { margin: 8px 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; }
+.help-body dt { font-weight: 600; } .help-body dd { margin: 0; }
+.help-body h4 { margin: 14px 0 4px; font-size: 14px; }
+.help-body ul, .help-body ol { padding-left: 22px; } .help-body li { margin: 4px 0; }
+/* theme-matched screenshots: show the dark ones by default, the light ones in the light theme */
+.help-body img.help-light { display: none; } .help-body img.help-dark { display: block; }
+:root[data-theme="light"] .help-body img.help-light { display: block; } :root[data-theme="light"] .help-body img.help-dark { display: none; }
+@media (max-width: 640px) { .help-body dl { grid-template-columns: 1fr; } .help-body dt { margin-top: 6px; } }
+
+/* 🎲 Feeling Lucky: a border in the pads' colours that turns slowly round it, as the UNO Drum Editor's WIZARD button (the user's
+   choice, 2026-11-28; still when the system asks for less motion) */
+@property --lucky-turn { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes lucky-turn { to { --lucky-turn: 360deg; } }
+#btnLucky { border-color: transparent; animation: lucky-turn 8s linear infinite;
+  background: linear-gradient(var(--panel2), var(--panel2)) padding-box,
+    conic-gradient(from var(--lucky-turn), #ff6a2b, #e8d44d, #4cc38a, #3fb6d3, #7c6cf2, #e05bb5, #ff6a2b) border-box; }
+#btnLucky:hover:not(:disabled) { border-color: transparent; color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { #btnLucky { animation: none; } }
+
+/* the change history at the end of the Help (CHANGES.md, js/changes.js) */
+.help-body .changes h4.release { margin: 18px 0 2px; font-size: 15px; }
+.help-body .changes h4.release .muted { font-weight: 400; margin-left: 6px; }
+.help-body .changes h5 { margin: 10px 0 2px; font-size: 13px; }
+.help-body .changes p { margin: 0 0 6px; }
+
+/* 🎲 Feeling Lucky's dialog: compact, each choice next to its label */
+#luckyDialog { width: min(560px, 94vw); }
+#luckyDialog .grid2 label { justify-content: flex-start; }

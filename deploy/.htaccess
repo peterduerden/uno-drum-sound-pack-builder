@@ -1,0 +1,30 @@
+# UNO Drum Sound Pack Builder - settings for Apache / LiteSpeed shared hosting (e.g. Namecheap cPanel).
+# Put this file in the same folder as index.html. It is optional: the site works without it.
+# Every block is wrapped in <IfModule>, so a module the host lacks is skipped instead of breaking the site.
+
+<IfModule mod_headers.c>
+  # Always ask the server whether a file changed (answered with a tiny "304 Not Modified" when it has not),
+  # so visitors never keep running old scripts after you upload an update.
+  <FilesMatch "\.(html|js|css|png|ico|md)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  Header set X-Content-Type-Options "nosniff"
+  Header set Referrer-Policy "no-referrer"
+</IfModule>
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript
+</IfModule>
+
+<IfModule mod_mime.c>
+  AddType image/x-icon .ico
+  AddType text/javascript .js
+</IfModule>
+
+# Optional: send anyone who types http:// to https:// (Web MIDI and WebUSB only work on https).
+# Remove the leading "#" on all five lines below (the whole block) once the site's SSL certificate is active.
+# <IfModule mod_rewrite.c>
+#   RewriteEngine On
+#   RewriteCond %{HTTPS} off
+#   RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+# </IfModule>
