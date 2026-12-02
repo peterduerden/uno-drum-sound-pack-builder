@@ -143,9 +143,9 @@ async function main() {
       values: [...document.querySelectorAll('#synParams output')].map(e => e.textContent), info: document.getElementById('synInfo').textContent, about: document.getElementById('synAbout').textContent })`);
     await evaluate(`${clapGen(0)}.click()`); await sleep(400);
     const g0 = await synUi();
-    check(g0.open && g0.title === 'Generate: Clap — sound 2' && g0.engine === 'clap' && g0.engines[0] === 'clap' && g0.engines.length === 19 && JSON.stringify(g0.groups) === JSON.stringify(['Drums', 'FM', 'Chip', 'Modelled', 'Modular / FX', 'Voice']) && g0.names.join(',') === 'Claps,Spread,Tone,Resonance,Tail,Tail decay'
+    check(g0.open && g0.title === 'Generate: Clap — sound 2' && g0.engine === 'clap' && g0.engines[0] === 'clap' && g0.engines.length === 19 && JSON.stringify(g0.groups) === JSON.stringify(['Drums', 'FM', 'Modelled', 'Modular / FX']) && g0.names.join(',') === 'Claps,Spread,Tone,Resonance,Tail,Tail decay'
       && /^\d\.\d{3} s · [\d.]+ KB for this sound · the pack would use \d+ of \d+ KB/.test(g0.info),
-      'the sound generator opens on Clap sound 2 with the pad\'s own generator first (19 in all, in 6 groups), its settings, the sound\'s length and size and what the pack would use: ' + JSON.stringify(g0));
+      'the sound generator opens on Clap sound 2 with the pad\'s own generator first (19 in all, in 4 groups), its settings, the sound\'s length and size and what the pack would use: ' + JSON.stringify(g0));
     await evaluate(`{ const r = document.getElementById('syn-tailDecay'); r.value = '900'; r.dispatchEvent(new Event('input')); }`); await sleep(200);
     const g1 = await synUi();
     check(g1.values[5] !== g0.values[5] && parseFloat(g1.info) > parseFloat(g0.info), 'moving Tail decay changes its value and makes the sound longer: ' + g0.values[5] + ' -> ' + g1.values[5] + ', ' + parseFloat(g0.info) + ' -> ' + parseFloat(g1.info) + ' s');
@@ -158,15 +158,15 @@ async function main() {
     check(g3.engine === 'hat' && g3.names[0] === 'Decay' && /square waves/.test(g3.about), 'another generator (Metal hat) brings its own settings: ' + g3.names.join(','));
     const fxBefore = await evaluate(`({ state: document.getElementById('synFxState').textContent, off: document.getElementById('synFxOff').disabled, rows: document.querySelectorAll('#synFx output').length, kb: parseFloat(document.getElementById('synInfo').textContent) })`);
     await evaluate(`{ const r = document.getElementById('synfx-bits'); r.value = '4'; r.dispatchEvent(new Event('input')); }`); await sleep(200);
-    const fxAfter = await evaluate(`({ state: document.getElementById('synFxState').textContent, off: document.getElementById('synFxOff').disabled, bits: document.querySelectorAll('#synFx output')[1].textContent })`);
-    check(fxBefore.state === 'off' && fxBefore.off && fxBefore.rows === 6 && fxAfter.state === 'on' && !fxAfter.off && fxAfter.bits === '4', 'Effects: six settings, off at first; Bit crusher Bits to 4 turns them on: ' + JSON.stringify([fxBefore, fxAfter]));
+    const fxAfter = await evaluate(`({ state: document.getElementById('synFxState').textContent, off: document.getElementById('synFxOff').disabled, bits: document.getElementById('synfx-bits').nextElementSibling.textContent })`);
+    check(fxBefore.state === 'off' && fxBefore.off && fxBefore.rows === 9 && fxAfter.state === 'on' && !fxAfter.off && fxAfter.bits === '4', 'Effects: nine settings (the Envelope first), off at first; Bit crusher Bits to 4 turns them on: ' + JSON.stringify([fxBefore, fxAfter]));
     await evaluate(`document.getElementById('synApply').click()`); await sleep(400);
     const slotNow = await evaluate(`(() => { const r = [...document.querySelectorAll('.pad')[11].querySelectorAll('.slot:not(.analog)')][0]; return { open: document.getElementById('synthDialog').open, name: r.querySelector('.name').textContent, meta: r.querySelector('.meta').textContent, gen: r.querySelector('.btns button:nth-child(2)').title }; })()`);
     check(!slotNow.open && slotNow.name === '✨ Metal hat' && /^\d\.\d{3} s · [\d.]+ KB · edited$/.test(slotNow.meta) && /Change this generated sound/.test(slotNow.gen) && /Generated Clap 2: Metal hat/.test(await evaluate(`document.getElementById('log').textContent`)),
       'Put in slot: the slot has the generated sound, its length and size, marked edited (the pack had a sound there), and the log says so: ' + JSON.stringify(slotNow));
     await evaluate(`${clapGen(0)}.click()`); await sleep(400);
     const g4 = await synUi();
-    const fx4 = await evaluate(`({ open: document.getElementById('synFxBox').open, bits: document.querySelectorAll('#synFx output')[1].textContent })`);
+    const fx4 = await evaluate(`({ open: document.getElementById('synFxBox').open, bits: document.getElementById('synfx-bits').nextElementSibling.textContent })`);
     check(g4.engine === 'hat' && JSON.stringify(g4.values) === JSON.stringify(g3.values) && fx4.open && fx4.bits === '4', '✨ on a generated sound opens its own generator, settings and effects again (the Effects box open): ' + JSON.stringify(fx4));
     await evaluate(`{ const r = document.getElementById('syn-decay'); r.value = '1000'; r.dispatchEvent(new Event('input')); document.getElementById('synthDialog').close(); }`); await sleep(300);
     const afterCancel = await evaluate(`[...document.querySelectorAll('.pad')[11].querySelectorAll('.slot:not(.analog)')][0].querySelector('.meta').textContent`);
@@ -349,6 +349,8 @@ async function main() {
     await evaluate(`document.getElementById('btnHelp').click()`);
     await sleep(1200);
     check(await evaluate(`document.getElementById('helpDialog').open`) === true, 'Help button opens the dialog');
+    const gens = await evaluate(`({ groups: [...document.querySelectorAll('#helpGenerators h4')].map(h => h.textContent), gens: document.querySelectorAll('#helpGenerators dt').length, fx: [...document.querySelectorAll('#helpFx > dt')].length, cym: [...document.querySelectorAll('#helpGenerators dd')].find(d => /Starts on: Ride, Cymbal/.test(d.textContent)) ? 1 : 0 })`);
+    check(gens.groups.join(',') === 'Drums,FM,Modelled,Modular / FX' && gens.gens === 19 && gens.fx === 4 && gens.cym === 1, 'Help lists the 19 generators in their 4 groups and the 4 effects, from the generator itself: ' + JSON.stringify(gens));
     const toc = await evaluate(`[...document.querySelectorAll('.help-toc a')].map(a => [a.textContent, !!document.getElementById(a.dataset.target)])`);
     check(toc.length === 10 && toc.every(([, ok]) => ok), 'all ' + toc.length + ' contents links point at a section (' + toc.map(t => t[0]).join(', ') + ')');
     const changes = await evaluate(`(() => { const c = document.getElementById('changesBody'); return { releases: c.querySelectorAll('h4.release').length, items: c.querySelectorAll('h5').length, first: (c.querySelector('h4.release') || {}).textContent }; })()`);

@@ -18,13 +18,14 @@
     pid: +$('optPid').value,
   });
 
+  const slotDefaults = () => ({ gainDb: 0, normalize: 'global', trim: 'global', maxSeconds: 2.048, fadeOutMs: 0, reverse: false }); // a new slot's settings
   function newSlot(props = {}) {
     return Object.assign({
       name: '', origin: 'empty',  // 'empty' | 'file' | 'pack' | 'synth' (made by the sound generator)
       src: null,                  // Float32Array @32k (imported audio)
       orig12: null,               // Int16Array (12-bit data loaded from a pack)
       edited: false,              // pack sample modified by the user?
-      settings: { gainDb: 0, normalize: 'global', trim: 'global', maxSeconds: 2.048, fadeOutMs: 0, reverse: false },
+      settings: slotDefaults(),
       synth: null,                // a generated sound: { engine, params, seed } (js/synth.js)
       frames: new Int16Array(1), truncated: false, seed: seedCounter++,
     }, props);
@@ -369,14 +370,38 @@
   // ------------------------------------------------------------ sound generator
   // Makes a sound with js/synth.js and puts it into a slot as if it had been imported (the slot's gain, normalise, trim and fade, and
   // the pack's dither, apply as to any sound). The slot keeps { engine, params, seed }, so ✨ on it opens the same settings again.
-  const S = window.UnoSynth;
+  const S = window.HitSynth.create(32000, { profile: 'uno' }); // the generator, shared with Hit Foundry (js/synth.js is its copy)
+  const EXTRA_COLOUR = '#a78bfa'; // the Extra tweaks (settings 🎲 Roll never changes), as in Hit Foundry
+  const FX_PAD_COLOUR = { shape: 'cowbell', drive: 'clap', crush: 'cymbal', room: 'kick2' }; // each effect's sliders in a pad's colour
+  // The Help's lists of generators and effects, made from the generator itself, so they always match it (it is Hit Foundry's)
+  (function helpGenerators() {
+    const box = $('helpGenerators'), fxBox = $('helpFx'), names = id => F.PADS.filter(p => S.PAD_DEFAULTS[p.id] && S.PAD_DEFAULTS[p.id].engine === id).map(p => p.name);
+    for (const g of S.GROUPS) {
+      const dl = el('dl');
+      for (const e of S.ENGINES.filter(x => x.group === g)) {
+        const dd = el('dd', '', e.about + ' '), starts = names(e.id);
+        dd.appendChild(el('span', 'muted', (starts.length ? 'Starts on: ' + starts.join(', ') + '. ' : '') + 'Settings: ' + e.params.map(p => p.name).join(', ') + '.'));
+        dl.append(el('dt', '', e.name), dd);
+      }
+      box.append(el('h4', '', g), dl);
+    }
+    const words = { shape: 'yellow', drive: 'red', crush: 'green', room: 'blue' };
+    for (const g of S.FX_GROUPS) {
+      const dt = el('dt', '', g.name + ' '), ul = el('ul'), dd = el('dd');
+      dt.appendChild(el('span', 'muted small', '(' + (words[g.id] || '') + ')'));
+      for (const p of S.FX.filter(q => q.fx === g.id)) { const li = el('li'); li.append(el('b', '', p.name), ': ' + p.about + '.'); ul.appendChild(li); }
+      dd.appendChild(ul); fxBox.append(dt, dd);
+    }
+  })();
   let synth = null; // { pi, si, engine, params, seed, locks: Set, draft }
   const sliderPos = (p, v) => Math.round(1000 * (p.log ? Math.log(v / p.min) / Math.log(p.max / p.min) : (v - p.min) / (p.max - p.min)));
   const sliderValue = (p, pos) => S.clampParam(p, p.log ? p.min * Math.pow(p.max / p.min, pos / 1000) : p.min + (p.max - p.min) * pos / 1000);
   function paramText(p, v) {
     if (p.labels) return p.labels[Math.round(v) - p.min] || String(v);
+    if (p.off != null && v >= p.off) return 'off';
+    if (p.unit === 'curve') return (v < 0.4 ? 'fast ' : v > 0.6 ? 'slow ' : 'even ') + v.toFixed(2);
     if (p.unit === 'Hz') { const t = v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 1 : 2) + ' kHz' : Math.round(v) + ' Hz'; return p.note ? t + ' · ' + S.noteName(v).name : t; }
-    if (p.unit === 'ms') return Math.round(v) + ' ms';
+    if (p.unit === 'ms') return v === 0 ? '0 ms' : v >= 1000 ? (v / 1000).toFixed(2) + ' s' : v < 10 ? v.toFixed(v < 1 ? 2 : 1) + ' ms' : Math.round(v) + ' ms';
     if (p.step === 1) return String(Math.round(v));
     // narrow ranges (0-1 and the like) show 3 decimals, so the smallest slider move (1/1000 of the range) shows (the user's choice, 2026-11-28)
     return v.toFixed(p.max - p.min <= 2 ? 3 : 2) + (p.unit ? ' ' + p.unit : '');
@@ -384,24 +409,25 @@
   function openSynth(pi, si) {
     const slot = state.pads[pi].slots[si], padId = F.PADS[pi].id, was = slot.synth;
     const start = was ? { engine: was.engine, params: Object.assign({}, was.params) } : S.defaultsFor(padId);
-    synth = { pi, si, engine: start.engine, params: start.params, fx: Object.assign(S.fxDefaults(), was && was.fx), seed: was ? was.seed : S.newSeed(), locks: new Set() };
+    synth = { pi, si, engine: start.engine, params: start.params, fx: Object.assign(S.fxDefaults(), was ? was.fx : S.shapeFor(padId)), seed: was ? was.seed : S.newSeed(), locks: new Set() };
     $('synTitle').textContent = 'Generate: ' + F.PADS[pi].name + ' — sound ' + F.slotLabel(pi, si);
     const sel = $('synEngine'); sel.innerHTML = '';
-    // grouped (Drums, FM, Chip, Modelled, Modular / FX); in Drums the pad's own generator first
+    // grouped (Drums, FM, Modelled, Modular / FX); in Drums the pad's own generator first
     for (const g of S.GROUPS) { const og = document.createElement('optgroup'); og.label = g; for (const e of S.enginesFor(padId).filter(x => x.group === g)) og.appendChild(new Option(e.name, e.id)); sel.appendChild(og); }
     sel.value = synth.engine;
     synthParamsUi(); synthFxUi(); synthRender();
     $('synFxBox').open = S.fxOn(synth.fx); // open when the sound has effects
     $('synthDialog').showModal();
   }
-  // one slider per setting: the generator's (with a 🔒 each) or the effects' (no lock: 🎲 Roll leaves them alone)
-  function sliderRow(box, p, values, idPrefix, withLock) {
+  // one slider per setting: the generator's (with a 🔒 each) or the effects' (no lock: 🎲 Roll changes only the Envelope), or an Extra tweak (no lock: Roll never changes it)
+  function sliderRow(box, p, values, idPrefix, withLock, fixed) {
     const name = el('label', 'syn-name', p.name), range = document.createElement('input'), out = document.createElement('output');
     range.type = 'range'; range.id = idPrefix + p.id; range.dataset.param = p.id;
     // a setting with named choices, or whole numbers only (bits, claps, notes), moves one choice or one number at a time
     const whole = p.labels || p.step === 1;
     if (whole) { range.min = p.min; range.max = p.max; range.step = 1; range.value = values[p.id]; } else { range.min = 0; range.max = 1000; range.step = 1; range.value = sliderPos(p, values[p.id]); }
-    name.htmlFor = range.id; if (p.about) name.title = range.title = p.about;
+    name.htmlFor = range.id; if (p.about) name.title = range.title = p.about + (fixed ? '. 🎲 Roll never changes it' : '');
+    if (fixed) { range.classList.add('extra'); range.style.accentColor = EXTRA_COLOUR; }
     out.textContent = paramText(p, values[p.id]);
     range.oninput = () => { values[p.id] = whole ? +range.value : sliderValue(p, +range.value); out.textContent = paramText(p, values[p.id]); synthRender(); if (!withLock) synthFxState(); };
     range.onchange = () => { if ($('synAuto').checked) A.play(synth.draft.frames); };
@@ -416,8 +442,8 @@
   }
   function synthFxUi() {
     const box = $('synFx'); box.innerHTML = '';
-    // a title per effect, and its sliders in a pad's colour: Clap red (overdrive), Cymbal green (crusher), Kick 2 blue (room)
-    const colour = { drive: 'clap', crush: 'cymbal', room: 'kick2' };
+    // a title per effect, and its sliders in a pad's colour: Cowbell yellow (envelope), Clap red (overdrive), Cymbal green (crusher), Kick 2 blue (room)
+    const colour = FX_PAD_COLOUR;
     for (const g of S.FX_GROUPS) {
       const c = PAD_COLORS[F.PADS.findIndex(p => p.id === colour[g.id])], t = el('div', 'syn-fx-title', g.name);
       t.style.borderLeftColor = c; box.appendChild(t);
@@ -430,7 +456,13 @@
     const e = S.engineById(synth.engine), box = $('synParams');
     $('synAbout').textContent = e.about;
     box.innerHTML = '';
-    for (const p of e.params) sliderRow(box, p, synth.params, 'syn-', true);
+    for (const p of e.params.filter(q => !q.noRoll)) sliderRow(box, p, synth.params, 'syn-', true);
+    const fixed = e.params.filter(q => q.noRoll);
+    if (!fixed.length) return;
+    const head = el('div', 'extra-head'); // across the grid, so the columns stay in line
+    head.append(el('h4', '', 'Extra tweaks'), el('span', 'muted small', '🎲 Roll leaves these alone'));
+    box.appendChild(head);
+    for (const p of fixed) sliderRow(box, p, synth.params, 'syn-', false, true);
   }
   function synthRender() {
     const { pi, si } = synth, old = state.pads[pi].slots[si], e = S.engineById(synth.engine);
@@ -448,17 +480,20 @@
   }
   $('synEngine').onchange = () => {
     synth.engine = $('synEngine').value; synth.params = S.defaultsFor(F.PADS[synth.pi].id, synth.engine).params; synth.locks.clear();
-    synthParamsUi(); synthRender(); if ($('synAuto').checked) A.play(synth.draft.frames);
+    Object.assign(synth.fx, S.shapeFor(F.PADS[synth.pi].id, synth.engine));
+    synthParamsUi(); synthFxUi(); synthRender(); if ($('synAuto').checked) A.play(synth.draft.frames);
   };
   $('synRoll').onclick = () => {
     synth.seed = S.newSeed();
     synth.params = S.roll(synth.engine, synth.params, synth.locks, synth.seed, F.PADS[synth.pi].id);
-    synthParamsUi(); synthRender(); if ($('synAuto').checked) A.play(synth.draft.frames);
+    synth.fx = S.rollShape(synth.engine, synth.params, synth.fx, null, synth.seed); // a new Envelope (attack, curve, hold) too; the other effects stay
+    synthParamsUi(); synthFxUi(); synthRender(); if ($('synAuto').checked) A.play(synth.draft.frames);
   };
   $('synReset').onclick = () => {
     const d = S.defaultsFor(F.PADS[synth.pi].id, synth.engine).params;
     for (const k of Object.keys(d)) if (!synth.locks.has(k)) synth.params[k] = d[k];
-    synthParamsUi(); synthRender(); if ($('synAuto').checked) A.play(synth.draft.frames);
+    Object.assign(synth.fx, S.shapeFor(F.PADS[synth.pi].id, synth.engine));
+    synthParamsUi(); synthFxUi(); synthRender(); if ($('synAuto').checked) A.play(synth.draft.frames);
   };
   $('synPlay').onclick = () => A.play(synth.draft.frames);
   $('synFxOff').onclick = () => { synth.fx = S.fxDefaults(); synthFxUi(); synthRender(); if ($('synAuto').checked) A.play(synth.draft.frames); };
@@ -699,7 +734,9 @@
       // let the page draw now and then (a message, not a timer: timers in a background or headless tab slow to one a second)
       let last = performance.now();
       const breathe = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
-      const kit = await LK.make({ style, effects, seed, limit, onProgress: (done, total) => {
+      // sizes as the pack will hold the sounds (the trim and normalising a new slot gets), so the pack is filled to what it really uses
+      const fresh = effective({ settings: slotDefaults() }), lengthOf = src => A.processSignal(src, fresh).data.length;
+      const kit = await LK.make({ style, effects, seed, limit, lengthOf, onProgress: (done, total) => {
         $('luckyInfo').textContent = done <= total ? 'Making sound ' + done + ' of ' + total + '…' : 'Fitting the pack into the size limit…';
         if (performance.now() - last < 30) return;
         last = performance.now(); return breathe();
@@ -713,7 +750,7 @@
       state.packName = ('Lucky ' + styleName + ' ' + (seed >>> 0).toString(16).toUpperCase().padStart(8, '0').slice(0, 4)).slice(0, 60);
       $('packName').value = state.packName;
       log('🎲 Feeling Lucky: ' + styleName + ', effects ' + LK.EFFECTS.find(x => x.id === effects).name + ', seed ' + seed + ': 54 sounds, pitched ones in ' + kit.key + ' ' + kit.scale +
-        (kit.shortened ? '; ' + kit.shortened + ' made shorter to fit the size limit' : '') + (kit.cut ? '; ' + kit.cut + ' cut with a fade' : ''));
+        (kit.grown > 1.005 ? '; decays ' + kit.grown.toFixed(2) + ' × longer to fill the pack' : '') + (kit.shortened ? '; ' + kit.shortened + ' made shorter to fit the size limit' : '') + '; ' + Math.round(kit.fill * 100) + ' % of the size limit' + (kit.cut ? '; ' + kit.cut + ' cut with a fade' : ''));
       refresh();
       $('luckyDialog').close();
     } catch (e) { fail(e, 'Feeling Lucky failed'); $('luckyInfo').textContent = 'Something went wrong: ' + e.message; }

@@ -178,6 +178,8 @@ The unit tests look for packs in `../uno-drum-utils-v0.2.0` (override with `UNO_
 | `js/audio.js` | Decoding, resampling, trim/normalise/fade, 12-bit quantising, WAV export, preview |
 | `js/dfuse.js` | WebUSB transfer of the sample region |
 | `js/midi.js` | Web MIDI: find the UNO Drum, read its version, request update mode |
+| `js/synth.js` | The sound generator: a copy of Hit Foundry's, made by its `tools/sync-generator.js` (do not edit it here); the builder uses its UNO profile (32 kHz, 2.048 s, 12 bits). A test checks the copy was not edited |
+| `js/lucky.js` | Feeling Lucky: plans and makes a whole pack of generated sounds |
 | `js/zip.js` | Small zip writer for the WAV export |
 | `js/app.js` | The user interface |
 | `tools/unopack.js` | Command-line version |

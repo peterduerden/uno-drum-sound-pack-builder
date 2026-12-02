@@ -186,7 +186,7 @@
       <canvas id="synWave" class="wave big"></canvas>
       <div id="synParams" class="syn-params"></div>
       <details id="synFxBox" class="syn-fx">
-        <summary>Effects <span id="synFxState" class="muted small">off</span> <span class="muted small">(after any generator; 🎲 Roll leaves them alone)</span></summary>
+        <summary>Effects <span id="synFxState" class="muted small">off</span> <span class="muted small">(after any generator; 🎲 Roll changes only the Envelope)</span></summary>
         <div id="synFx" class="syn-params"></div>
         <button id="synFxOff" type="button" class="small" title="Turn every effect off">Effects off</button>
       </details>
@@ -335,6 +335,7 @@
           <dt>Generator</dt><dd>How the sound is made (see the list below). Changing it starts that generator's own settings.</dd>
           <dt>Sliders</dt><dd>The generator's settings. Pitches and times move in steps that sound even (a ratio per step), named choices and whole numbers one at a time, the other settings in equal steps. A pitch shows its nearest note too (A4 = 440 Hz), handy for tuned percussion and melodic sounds. The sound is made again as you move a slider, and with <b>Play on change</b> on it plays when you let go.</dd>
           <dt>🔒</dt><dd>Locks a setting, so 🎲 Roll and Reset leave it as it is.</dd>
+          <dt>Extra tweaks</dt><dd>Below the settings of some generators (Cut and Top on the metal hat and cymbal): they start off, and 🎲 Roll never changes them, so they have no lock; their sliders are violet.</dd>
           <dt>🎲 Roll</dt><dd>New random settings for every setting that is not locked, within ranges that suit the pad, and new noise. Roll until you hear something you like, lock what you like about it, and roll again.</dd>
           <dt>Reset</dt><dd>Back to the generator's starting settings for this pad (the locked ones stay).</dd>
           <dt>Size</dt><dd>Under the sliders: the sound's length and size, and how much of the size limit the pack would use with it. Long sounds cost memory (about 48 KB a second): a two-second cymbal costs as much as six or seven kicks, so shorten the decay where you can. The unit's own Decay knob shortens a sound further when it plays.</dd>
@@ -350,51 +351,11 @@
           <dt>Style</dt><dd><ul><li><b>Drums</b>: A drum kit first: the drum generators, with now and then a plucked or struck sound on the toms, rim and cowbell.</li><li><b>Electronic</b>: Drum machine sounds: smooth toms, pitch-drop kicks, metallic hats, with FM, low-pass gate plucks and the odd zap.</li><li><b>Eclectic</b>: Tuned and organic: marimbas, bars, glass, bells, plucks, low-pass gate bongos and beatbox voices in one key, around a drum kit.</li><li><b>Experimental</b>: Zaps, ring modulators, combs, chip noise, random blips and robot voices, in the roles of a kit: still kicks low and hats short.</li><li><b>Random bag</b>: Every sound picks one of the four styles, and now and then any generator at all.</li></ul></dd>
           <dt>Effects</dt><dd>Off (dry), Low, Medium, High: from none, to a few sounds with a little overdrive, crushing or room, to most sounds with strong ones.</dd>
         </dl>
-        <p>Whatever makes them, the sounds keep to their pads' roles: kicks low, closed hats short, cymbals the longest. Pitched sounds are tuned to one key and scale for the whole pack (the log says which), except in Experimental. The size limit allows about 16 seconds of sound in all, so about 0.3 s a sound on average: where the pack would be too big, the longest sounds are made again with shorter decays.</p>
-        <h4>Drums</h4>
-        <dl>
-          <dt>Pitch-drop kick</dt><dd>A sine (or a rounder triangle) that drops fast from a high pitch to a low one, with a click on the front and some drive. <span class="muted">Starts on: Kick 1. Settings: Pitch, Drop, Drop time, Decay, Triangle, Click, Drive.</span></dd>
-          <dt>Ringing kick</dt><dd>A resonant filter struck once: it rings at its pitch and dies away, bending down a little at the start. A long, round boom. <span class="muted">Starts on: Kick 2. Settings: Pitch, Decay, Bend, Punch, Drive.</span></dd>
-          <dt>Tone and noise snare</dt><dd>Two detuned sines for the drum, band-passed noise for the wires, each with its own decay. <span class="muted">Starts on: Snare. Settings: Body pitch, Body decay, Snappy, Wire decay, Wire tone, Bend, Drive.</span></dd>
-          <dt>Membrane tom</dt><dd>The partials of a round drumhead, at their real ratios, with a pitch bend and a stick noise. Overtones at 0 gives a smooth electronic tom. <span class="muted">Starts on: Tom 1, Tom 2. Settings: Pitch, Decay, Bend, Overtones, Stick.</span></dd>
-          <dt>Metal hat</dt><dd>Six square waves at unrelated pitches (a metallic clang) or noise, band-passed and high-passed, with a short (closed) or long (open) decay. <span class="muted">Starts on: Closed Hat, Open Hat. Settings: Decay, Tone, Brightness, Metal / noise, Metal pitch, Resonance.</span></dd>
-          <dt>Metal cymbal</dt><dd>The metallic bank and noise in two bands (a lower body that dies first, a bright wash that lasts), with a bell for rides. <span class="muted">Starts on: Ride, Cymbal. Settings: Decay, Tone, Metal / noise, Body, Bell, Bell pitch, Metal pitch.</span></dd>
-          <dt>Two-square bell</dt><dd>Two square waves about a fifth apart, band-passed, with a fast knock and a longer ring. <span class="muted">Starts on: Cowbell. Settings: Pitch, Interval, Decay, Tone, Knock.</span></dd>
-          <dt>Pinged resonator</dt><dd>A high, short ringing filter with a click: rimshot, claves, woodblock. <span class="muted">Starts on: Rim. Settings: Pitch, Decay, Body, Click.</span></dd>
-          <dt>Multi-burst clap</dt><dd>Band-passed noise struck a few times a few milliseconds apart, as several hands do, then a softer tail. <span class="muted">Starts on: Clap. Settings: Claps, Spread, Tone, Resonance, Tail, Tail decay.</span></dd>
-        </dl>
-        <h4>FM</h4>
-        <dl>
-          <dt>FM percussion</dt><dd>Two-operator FM: a modulator bends the carrier's wave, and its depth falls fast, so the hit starts bright and clangy and settles to a purer tone. High ratios give bells and metal; feedback, grit and then chaos. <span class="muted">Settings: Pitch, Ratio, Depth, Depth decay, Drop, Drop time, Decay, Feedback.</span></dd>
-        </dl>
-        <h4>Chip</h4>
-        <dl>
-          <dt>Chip voice</dt><dd>The voices of 8-bit game consoles: narrow and square pulses, a stepped triangle, and shift-register noise whose short mode loops into a metallic buzz. The volume moves in 16 steps, as on the old chips; sweeps and arpeggios make blips, jumps and jingles. <span class="muted">Settings: Wave, Pitch, Sweep, Sweep time, Decay, Arpeggio, Arpeggio step.</span></dd>
-        </dl>
-        <h4>Modelled</h4>
-        <dl>
-          <dt>Struck object</dt><dd>Modal synthesis: the ringing modes of a real object, each one a resonator, struck by a mallet. Choose a metal bar, marimba, glass, bell, plate or wood block; hardness, strike position and damping shape the hit. <span class="muted">Settings: Object, Pitch, Decay, Damping, Hardness, Strike position.</span></dd>
-          <dt>Plucked string / drum</dt><dd>A short delay line fed back through a soft filter (the Karplus-Strong method). With Drum at 0 it is a plucked string; turned up, random sign flips in the loop make it a snare-like drum, then a burst of noise. <span class="muted">Settings: Pitch, Drum, Decay, Brightness, Pick.</span></dd>
-        </dl>
-        <h4>Modular / FX</h4>
-        <dl>
-          <dt>Low-pass gate</dt><dd>An oscillator through a filter and an amplifier that open and close together, as a vactrol does: a soft, woody, natural pluck (the "bongo" of West Coast synths). Fold adds harmonics with a wavefolder. <span class="muted">Settings: Pitch, Fold, Decay, Resonance, Brightness, Bend.</span></dd>
-          <dt>Laser zap</dt><dd>A tone sweeping from one pitch to another in a flash: lasers and pew-pews downwards, risers upwards. The sweep can move in octaves (curved) or in hertz (straight), sine to square. <span class="muted">Settings: Start pitch, End pitch, Sweep time, Octaves / hertz, Wave, Decay.</span></dd>
-          <dt>Ring modulator</dt><dd>Two tones multiplied together: only their sum and difference are heard, so even plain pitches turn into clangs, robots and broken bells. The modulator can fade first, leaving the plain tone. <span class="muted">Settings: Pitch, Ratio, Modulator decay, Decay, Drop, Noise.</span></dd>
-          <dt>Random blips</dt><dd>A sample-and-hold run: a few random pitches in quick succession, the bubbling computer sound of modular synths. Every roll of the dice picks new notes; Scale keeps them in tune. <span class="muted">Settings: Notes, Speed, Centre pitch, Range, Scale, Glide, Wave, Note decay.</span></dd>
-          <dt>Comb robot</dt><dd>A burst of noise or a click into a comb filter: a very short delay fed back on itself rings at a pitch, hollow and metallic. Sweep it for flanged zaps. <span class="muted">Settings: Pitch, Feedback, Sweep, Sweep time, Burst, Noise / click, Damping.</span></dd>
-        </dl>
-        <h4>Voice</h4>
-        <dl>
-          <dt>Formant voice</dt><dd>Formant synthesis, as in speech synthesisers: a buzz of pulses (the vocal folds) or breath, shaped into a vowel by five resonant filters (the formants), with a consonant in front. Not words: one syllable, as a beatbox makes it: "boom", "ka", "tss", "doh", or a sung "Ooo". Human is soft and wobbly, robot a hard, steady buzz. <span class="muted">Settings: Consonant, Vowel, To vowel, Glide time, Pitch, Pitch drop, Vibrato, Robot / human, Breath, Formant shift, Decay.</span></dd>
-        </dl>
+        <p>Whatever makes them, the sounds keep to their pads' roles: kicks low, closed hats short, cymbals the longest. Pitched sounds are tuned to one key and scale for the whole pack (the log says which), except in Experimental. The size limit allows about 16 seconds of sound in all, so about 0.3 s a sound on average. The pack is filled to about 92 % of it or more, measured as the slots will hold the sounds (trimmed): with room to spare, every sound's decay is made longer (a closed hat to 200 ms at most, rims and claps a little, cymbals, ride, open hat, kicks and toms the most; the unit's Decay can still shorten any of them as it plays); where it would be too big, the longest sounds are made again with shorter decays. The log says how much longer or shorter, and how full the pack is.</p>
+        <div id="helpGenerators"></div><!-- the generators, by group: made from js/synth.js when the page loads (js/app.js) -->
         <h4>Effects</h4>
-        <p>The <b>Effects</b> box under the sliders works after any generator, and 🎲 Roll leaves it alone. It has three effects, each with its own title and slider colour, in the order they work on the sound. All start off; <b>Effects off</b> turns them all off again.</p>
-        <dl>
-          <dt>Overdrive <span class="muted small">(red)</span></dt><dd><ul><li><b>Drive</b>: Warm saturation with even harmonics, as a warm amplifier adds.</li></ul></dd>
-          <dt>Bit crusher <span class="muted small">(green)</span></dt><dd><ul><li><b>Bits</b>: Fewer bits: grit, then noise, then a buzz (12 = off, the unit's own depth).</li><li><b>Rate</b>: A lower sample rate held step by step: metallic, aliased crunch (32 kHz = off).</li></ul></dd>
-          <dt>Small room <span class="muted small">(blue)</span></dt><dd><ul><li><b>Mix</b>: How much of the room is heard (0 = off).</li><li><b>Size</b>: Small and boxy to medium.</li><li><b>Decay</b>: How long the room rings on (this adds to the sound's length).</li></ul></dd>
-        </dl>
+        <p>The <b>Effects</b> box under the sliders works after any generator. It has four effects, each with its own title and slider colour, in the order they work on the sound. The Envelope shapes the sound's front: a hat starts a little softened, the voice never at once, the rest at once; 🎲 Roll gives it a new shape too (a short attack, now and then a hold), and leaves the other effects alone. The others start off; <b>Effects off</b> turns them all off again.</p>
+        <dl id="helpFx"></dl><!-- the effects: made from js/synth.js -->
         <p class="small">The generators use long-published ways of making sounds: pitch-swept oscillators, struck resonant filters, banks of square waves, filtered noise, FM, simple sound-chip waves, modal and plucked-string models, modular-style folding, ring modulation and combs, and formant synthesis for voices. The settings of a generated sound are kept while the page is open; saving them to a file (to share a kit as its settings) is planned for later.</p>
       </section>
 

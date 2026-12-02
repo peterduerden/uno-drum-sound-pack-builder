@@ -132,6 +132,8 @@ dialog.synth { width: min(760px, 96vw); }
 .syn-head p { margin: 0; flex: 1 1 260px; }
 .syn-params { display: grid; grid-template-columns: max-content 1fr 7.5em 30px; gap: 6px 10px; align-items: center; }
 .syn-params .syn-name { font-size: 13px; }
+.syn-params .extra-head { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.syn-params .extra-head h4 { margin: 0; font-size: 13px; }
 .syn-params input[type=range] { width: 100%; accent-color: var(--accent); }
 .syn-params output { font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; color: var(--muted); }
 .syn-params button.lock { width: 30px; height: 26px; padding: 0; font-size: 13px; opacity: .45; }

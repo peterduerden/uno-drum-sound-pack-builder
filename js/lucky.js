@@ -10,11 +10,11 @@
  * The pack is then fitted to the size limit: the longest sounds get shorter decays (and are made again) until the whole pack fits.
  *
  * Deterministic: the same style, effects, seed and limit give the same pack. Works in the browser (window.UnoLucky) and in Node.
- * Pure: needs UnoSynth (js/synth.js) and UnoFormat (js/format.js), no page.
+ * Pure: needs the generator (js/synth.js, HitSynth: its UNO profile) and UnoFormat (js/format.js), no page.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./synth.js'), require('./format.js'));
-  else root.UnoLucky = factory(root.UnoSynth, root.UnoFormat);
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./synth.js').create(32000, { profile: 'uno' }), require('./format.js'));
+  else root.UnoLucky = factory(root.HitSynth.create(32000, { profile: 'uno' }), root.UnoFormat);
 })(typeof self !== 'undefined' ? self : this, function (S, F) {
   'use strict';
   function rng(seed) {
@@ -116,10 +116,11 @@
     },
   };
   // "anything at all" in the Random bag: any engine that can play the pad's role (reaches its pitches; one without a pitch, as a
-  // hat or clap, only on the higher pads). Not zap: it needs settings made for the pad.
+  // hat or clap, only on the higher pads; and can be as short as the role: not the metal cymbal on a closed hat). Not zap: it needs
+  // settings made for the pad.
   const ANY = padId => S.ENGINES.filter(e => {
-    const p = e.params.find(q => q.id === 'pitch'), r = ROLES[padId].pitch;
-    return e.id !== 'zap' && (p ? p.min <= r[1] && p.max >= r[0] : r[0] >= 400);
+    const p = e.params.find(q => q.id === 'pitch'), d = e.params.find(q => q.id === 'decay'), r = ROLES[padId].pitch;
+    return e.id !== 'zap' && (p ? p.min <= r[1] && p.max >= r[0] : r[0] >= 400) && (!d || d.min <= ROLES[padId].decay[1]);
   }).map(e => [e.id, 1]);
 
   // scales for tuning a pack (semitones above the key)
@@ -193,43 +194,96 @@
     return Object.assign({}, sound, { params, fx });
   }
 
+  // the longest each pad's decays may grow to when a pack has room to spare (ms): closed hats stay closed, rims and claps snappy; the
+  // ringing pads take most of the room (the unit's Decay can shorten any sound as it plays)
+  const GROW_CEIL = { chh: 200, rim: 250, clap: 700, snare: 900, cowbell: 900, tom1: 1400, tom2: 1600, kick1: 1500, kick2: 1800, ohh: 1600, ride: 2048, cymbal: 2048 };
+  /** a planned sound with every Decay (and the room's decay) times k (k >= 1), each held to its pad's ceiling and never below where it was */
+  function longer(sound, k, padId) {
+    const e = S.engineById(sound.engine), params = Object.assign({}, sound.params), fx = Object.assign({}, sound.fx), ceil = GROW_CEIL[padId] || 2048;
+    for (const p of e.params) if (DECAYS.includes(p.id)) params[p.id] = S.clampParam(p, Math.max(sound.params[p.id], Math.min(sound.params[p.id] * k, ceil)));
+    if (fx.room > 0) fx.roomTime = S.clampParam(S.FX.find(p => p.id === 'roomTime'), Math.max(sound.fx.roomTime, Math.min(sound.fx.roomTime * k, ceil)));
+    return Object.assign({}, sound, { params, fx });
+  }
+  const FILL = { target: 0.92, lo: 0.88, hi: 0.95 }; // the share of the size limit a pack aims at, and the band that is near enough
+
   /**
-   * Make the pack: plan it, render every sound and fit them in `limit` bytes (the library's size limit): while the pack is too big,
-   * the sounds longer than the length they would have to be cut to get shorter decays and are made again (up to 4 rounds); any
-   * still too long after that are cut with a fade. Returns { pads: [[{ engine, params, fx, seed, style, w, src }]], key, scale, shortened, cut }.
+   * Make the pack: plan it, render every sound and fit them in `limit` bytes (the library's size limit). Sizes are the sounds as the
+   * pack will hold them: lengthOf(samples) (the page passes its own trim), or their whole length.
+   * - Grow, when the pack is well under the limit (below 88 %): every sound's decays times one factor k, each held to its pad's ceiling
+   *   (GROW_CEIL), rendered again and measured, k searched (up to 5 rounds) to land at about 92 %; the best round under the limit is kept.
+   * - Shrink, while the pack is too big: the sounds longer than the length they would have to be cut to get shorter decays and are made
+   *   again (up to 4 rounds); any still too long after that are cut with a fade.
+   * Returns { pads: [[{ engine, params, fx, seed, style, w, src }]], key, scale, shortened, cut, grown (k), fill (0-1) }.
    * onProgress(done, total) is awaited after each sound, so a page can show progress and stay responsive.
    */
-  async function make({ style = 'drums', effects = 'off', seed = 1, limit = 782948, onProgress } = {}) {
+  async function make({ style = 'drums', effects = 'off', seed = 1, limit = 782948, onProgress, lengthOf } = {}) {
     const pads = plan({ style, effects, seed });
     const all = pads.flat(), total = all.length;
+    pads.forEach((sounds, pi) => sounds.forEach(s => { s.pad = F.PADS[pi].id; }));
     const budget = Math.floor((limit - F.librarySize(all.map(() => 0)) - total - 8) * 2 / 3); // frames (12 bits each, 2 frames in 3 bytes)
     let done = 0;
-    const renderOne = async s => { s.src = S.render(s.engine, s.params, s.seed, s.fx); done++; if (onProgress) await onProgress(done, total); };
+    const keyOf = s => JSON.stringify([s.params, s.fx]);
+    const renderOne = async s => {
+      s.src = S.render(s.engine, s.params, s.seed, s.fx); s.len = lengthOf ? lengthOf(s.src) : s.src.length; s.key = keyOf(s);
+      done++; if (onProgress) await onProgress(done, total);
+    };
     for (const s of all) await renderOne(s);
+    const used = () => all.reduce((a, s) => a + s.len, 0);
+
+    // grow: the planned sounds, longer by k, made again where they changed
+    let grown = 1;
+    if (used() < FILL.lo * budget) {
+      const planned = all.map(s => ({ engine: s.engine, params: s.params, fx: s.fx }));
+      const tryK = async k => {
+        for (let i = 0; i < all.length; i++) {
+          const n = longer(planned[i], k, all[i].pad); Object.assign(all[i], { params: n.params, fx: n.fx });
+          if (keyOf(all[i]) !== all[i].key) await renderOne(all[i]);
+        }
+        return used();
+      };
+      let lo = { k: 1, t: used() }, hi = null, best = lo, k = Math.min(16, FILL.target * budget / lo.t);
+      for (let round = 0; round < 5; round++) {
+        const t = await tryK(k);
+        if (t <= budget && t > best.t) best = { k, t };
+        if (t >= FILL.lo * budget && t <= FILL.hi * budget) break;
+        if (t < FILL.lo * budget) { if (t < lo.t * 1.01 && !hi) break; lo = { k, t }; } else hi = { k, t }; // nothing grows any more (all at their ceilings): stop
+        // the next k: in proportion while nothing has overshot, then between the two (in ratios)
+        const next = hi ? Math.exp(Math.log(lo.k) + (Math.log(hi.k) - Math.log(lo.k)) * Math.min(0.9, Math.max(0.1, (FILL.target * budget - lo.t) / (hi.t - lo.t))))
+          : Math.min(64, k * FILL.target * budget / t);
+        if (Math.abs(next / k - 1) < 0.01) break;
+        k = next;
+      }
+      if (best.k !== k || used() > budget) await tryK(best.k); // back to the best round under the limit
+      grown = best.k;
+    }
+
+    // shrink: while the pack is too big
     const cap = () => { // the longest a sound can be (times its pad's weight) so that all fit
-      if (all.reduce((a, s) => a + s.src.length, 0) <= budget) return Infinity;
+      if (used() <= budget) return Infinity;
       let lo = 0, hi = S.MAX_FRAMES;
-      while (hi - lo > 1) { const c = (lo + hi) >> 1; if (all.reduce((a, s) => a + Math.min(s.src.length, Math.floor(c * s.w)), 0) <= budget) lo = c; else hi = c; }
+      while (hi - lo > 1) { const c = (lo + hi) >> 1; if (all.reduce((a, s) => a + Math.min(s.len, Math.floor(c * s.w)), 0) <= budget) lo = c; else hi = c; }
       return lo;
     };
     const shortened = new Set();
     for (let round = 0; round < 4; round++) {
       const c = cap(); if (c === Infinity) break;
-      const long = all.filter(s => s.src.length > Math.floor(c * s.w));
-      for (const s of long) { const n = shorter(s, Math.max(0.2, Math.floor(c * s.w) / s.src.length * 0.97)); Object.assign(s, { params: n.params, fx: n.fx }); shortened.add(s); }
+      const long = all.filter(s => s.len > Math.floor(c * s.w));
+      for (const s of long) { const n = shorter(s, Math.max(0.2, Math.floor(c * s.w) / s.len * 0.97)); Object.assign(s, { params: n.params, fx: n.fx }); shortened.add(s); }
       for (const s of long) await renderOne(s);
     }
     let cut = 0;
     const c = cap();
-    if (c !== Infinity) for (const s of all) if (s.src.length > Math.floor(c * s.w)) { // the last resort: cut with a fade
+    if (c !== Infinity) for (const s of all) if (s.len > Math.floor(c * s.w)) { // the last resort: cut with a fade
       const m = Math.floor(c * s.w), x = s.src.slice(0, m), n = Math.min(m, Math.round(0.08 * S.RATE));
       for (let i = 0; i < n; i++) x[m - n + i] *= 0.5 + 0.5 * Math.cos(Math.PI * (i + 1) / n);
-      s.src = x; s.cut = true; cut++;
+      s.src = x; s.len = lengthOf ? lengthOf(x) : x.length; s.cut = true; cut++;
     }
+    for (const s of all) { delete s.key; delete s.len; delete s.pad; }
+    const fill = F.librarySize(all.map(s => lengthOf ? lengthOf(s.src) : s.src.length)) / limit;
     const NOTE = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'], SCALE = ['minor pentatonic', 'major pentatonic', 'dorian', 'phrygian', 'lydian'];
     const tune = rng(seed); const key = Math.floor(tune() * 12), scale = Math.floor(tune() * SCALES.length);
-    return { pads, key: NOTE[key], scale: SCALE[scale], shortened: shortened.size, cut };
+    return { pads, key: NOTE[key], scale: SCALE[scale], shortened: shortened.size, cut, grown, fill };
   }
 
-  return { STYLES, EFFECTS, ROLES, POOLS, plan, make, shorter, snap };
+  return { STYLES, EFFECTS, ROLES, POOLS, GROW_CEIL, plan, make, shorter, longer, snap };
 });

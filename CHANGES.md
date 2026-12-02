@@ -3,9 +3,24 @@
 The version is in the title bar. Each release moves it on by 0.1.
 
 ## 0.4
+Released Dec 2, 2026
+
+### The same generator as Hit Foundry
+The sound generator is now Hit Foundry's, made for the UNO Drum (32 kHz, 2 seconds at most, 12 bits), so both get every improvement. A sound made with the same settings comes out exactly as before. New with it:
+- **Envelope**: the first effect, in yellow. Attack, Curve and Hold shape the front of any sound. A new hat starts softened a little at the front, the voice never at once; 🎲 Roll gives the Envelope a new shape too.
+- **Metal hat**: Metal type (six squares, or the many partials of a real cymbal), Darken (the top fades first) and Air (an airy hiss under the ring). Brightness goes down to 300 Hz and Resonance up to 12.
+- **Metal cymbal**: Noise length (a burst of noise at the strike, the metal ringing on), Darken and Metal type. Ride and Cymbal start from new sounds: a short, tight ride, and a long, darkening cymbal.
+- **Pinged resonator**: rim shots and side-sticks. Material (rim, wood, shell, hoop), Contact, Damp, Crack length and tone, Snares, Bounce and Bounce time; Pitch down to 150 Hz.
+- **Two-square bell**: Upper tone; Interval up to 2.4 and Tone down to 300 Hz. 🎲 Roll keeps cowbells sounding like cowbells (Tone follows Pitch).
+- **Extra tweaks**: Cut and Top on the metal hat and cymbal, below the other settings in violet. They start off and 🎲 Roll never changes them, so they have no lock. Roll tries the other new settings now and then.
+- **A shorter list**: four groups (Drums, FM, Modelled, Modular / FX), with Chip voice and Formant voice under Modular / FX.
+- **Help**: the list of generators and effects is made from the generator, so it always matches it.
 
 ### Formant voice
-A new generator in a new Voice group: formant synthesis, as speech synthesisers use. One syllable, as a beatboxer makes it: "boom" and "dum" kicks, "ka" and "cha" snares, "doh" toms, whispered "ts" hats, or a sung "Ooo". Choose a consonant (B, D, K, T, P, Ch, Ts, S, Sh, H), a vowel and the vowel it glides to (Ooo, Oh, Ahh, Eh, Eee, Err, Mmm), the pitch, and anything from a soft, wobbly human to a hard, steady robot. Feeling Lucky uses it in Eclectic (human) and Experimental (robot).
+A new generator, under Modular / FX: formant synthesis, as speech synthesisers use. One syllable, as a beatboxer makes it: "boom" and "dum" kicks, "ka" and "cha" snares, "doh" toms, whispered "ts" hats, or a sung "Ooo". Choose a consonant (B, D, K, T, P, Ch, Ts, S, Sh, H), a vowel and the vowel it glides to (Ooo, Oh, Ahh, Eh, Eee, Err, Mmm), the pitch, and anything from a soft, wobbly human to a hard, steady robot. Feeling Lucky uses it in Eclectic (human) and Experimental (robot).
+
+### Feeling Lucky fills the pack
+A lucky pack now fills about 92 % of the size limit or more (it was often 60 to 70 %). It measured the sounds before the slots trim their silent tails, so it made them shorter than it needed to; now it measures them as the slots hold them. With room to spare, it makes every sound's decay longer, more on the ringing pads (cymbals, ride, open hat, kicks, toms) than on the short ones (a closed hat stays at 200 ms or less); the unit's Decay can still shorten any of them as it plays. The log says how full the pack is.
 
 ### More FM and low-pass gate kicks
 Feeling Lucky picks FM and low-pass gate kicks more often in Electronic, Eclectic and Experimental. Drums is unchanged.

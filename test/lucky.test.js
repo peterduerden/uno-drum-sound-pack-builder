@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const L = require('../js/lucky.js');
-const S = require('../js/synth.js');
+const S = require('../js/synth.js').create(32000, { profile: 'uno' });
 const F = require('../js/format.js');
 
 const LIMIT = 782948;
@@ -72,4 +72,24 @@ test('the whole pack is made and fits the size limit, for every style, with the 
   assert.deepStrictEqual(a.pads.flat().map(s => s.src), b.pads.flat().map(s => s.src), 'the same seed, the same pack');
   const small = await L.make({ style: 'eclectic', seed: 4, limit: 400000 });
   assert.ok(F.librarySize(small.pads.flat().map(s => s.src.length)) <= 400000, 'a smaller limit is kept too');
+});
+
+test('a pack fills the size limit well (at least 85 %, about 92 % or more on average), measured as the page stores the sounds (trimmed)', async () => {
+  const A = require('../js/audio.js').UnoAudio;
+  const settings = { normalize: true, normalizeDb: -3, trimStart: true, trimEnd: true, trimDb: -60, maxSeconds: 2.048 }; // a new slot's (the page's defaults)
+  const lengthOf = src => A.processSignal(src, settings).data.length, fills = [];
+  for (const style of STYLES) for (const effects of ['off', 'high']) {
+    const k = await L.make({ style, effects, seed: 31, limit: LIMIT, lengthOf });
+    const size = F.librarySize(k.pads.flat().map(s => lengthOf(s.src)));
+    assert.ok(size <= LIMIT, style + ' ' + effects + ' fits: ' + size);
+    assert.ok(size / LIMIT >= 0.85 && Math.abs(k.fill - size / LIMIT) < 1e-9, style + ' ' + effects + ' fill ' + (100 * size / LIMIT).toFixed(1) + ' %');
+    for (const s of k.pads[F.PADS.findIndex(p => p.id === 'chh')]) if (s.params.decay != null) assert.ok(s.params.decay <= 200, 'closed hats stay closed: ' + s.params.decay);
+    fills.push(size / LIMIT);
+  }
+  const mean = fills.reduce((a, b) => a + b) / fills.length;
+  assert.ok(mean >= 0.92, 'average fill ' + (100 * mean).toFixed(1) + ' %');
+  // growing: a longer sound never gets a shorter decay, and a closed hat is held to 200 ms
+  const hat = { engine: 'hat', params: Object.assign({}, S.defaultsFor('chh').params, { decay: 60 }), fx: S.fxDefaults() };
+  assert.strictEqual(L.longer(hat, 10, 'chh').params.decay, 200, 'held to the ceiling');
+  assert.strictEqual(L.longer(Object.assign({}, hat, { params: Object.assign({}, hat.params, { decay: 300 }) }), 2, 'chh').params.decay, 300, 'never shorter than it was');
 });

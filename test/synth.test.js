@@ -1,7 +1,7 @@
 // Tests for js/synth.js (the sound generator). Run: node --test test/synth.test.js
 const test = require('node:test');
 const assert = require('node:assert');
-const S = require('../js/synth.js');
+const H = require('../js/synth.js'), S = H.create(32000, { profile: 'uno' }); // the shared generator's UNO profile
 const F = require('../js/format.js');
 
 const PADS = F.PADS.map(p => p.id);
@@ -98,7 +98,7 @@ test('Drive rises smoothly from 0 (a little drive changes the sound a little) an
 });
 
 test('the character engines: grouped, named choices in whole steps, pitches with note names', () => {
-  assert.deepStrictEqual(S.GROUPS, ['Drums', 'FM', 'Chip', 'Modelled', 'Modular / FX', 'Voice']);
+  assert.deepStrictEqual(S.GROUPS, ['Drums', 'FM', 'Modelled', 'Modular / FX']); // as in Hit Foundry (2026-12-02): the chip and the voice under Modular / FX
   for (const g of S.GROUPS) assert.ok(S.ENGINES.some(e => e.group === g), g);
   assert.strictEqual(S.ENGINES.length, 19);
   for (const e of S.ENGINES) for (const p of e.params) if (p.labels) { assert.strictEqual(p.labels.length, p.max - p.min + 1, e.id + ' ' + p.id); assert.strictEqual(p.step, 1); }
@@ -147,4 +147,17 @@ test('formant voice: the vowels have their formants, the consonants come first, 
   // a whisper: breath 1, no buzz at the pitch
   const whisper = S.render('voice', { breath: 1, pitch: 100, vowel: 2, toVowel: 2, drop: 0, vibrato: 0, human: 0, decay: 2000 }, 1);
   assert.ok(level(whisper, 100) * 5 < level(ahh, 100) * (Math.max(...whisper.map(Math.abs)) / Math.max(...ahh.map(Math.abs))), 'a whisper has (almost) nothing at the pitch');
+});
+
+test('js/synth.js is Hit Foundry’s generator, copied by its tools/sync-generator.js, and not edited here', () => {
+  const fs = require('fs'), path = require('path'), crypto = require('crypto');
+  const text = fs.readFileSync(path.join(__dirname, '..', 'js', 'synth.js'), 'utf8'), lines = text.split('\n');
+  assert.match(lines[0], /^\/\/ GENERATED: a copy of Hit Foundry's js\/synth\.js/, 'the header says where it came from');
+  const m = /^\/\/ sha256 of the rest of this file: ([0-9a-f]{64})$/.exec(lines[3]);
+  assert.ok(m, 'the checksum line');
+  const body = lines.slice(4).join('\n');
+  assert.strictEqual(crypto.createHash('sha256').update(body).digest('hex'), m[1], 'not edited by hand: change Hit Foundry’s js/synth.js and run its tools/sync-generator.js');
+  // beside Hit Foundry (as on the development machine): the copy is its current file
+  const hf = path.join(__dirname, '..', '..', 'hit-foundry', 'js', 'synth.js');
+  if (fs.existsSync(hf)) assert.strictEqual(body, fs.readFileSync(hf, 'utf8'), 'the same as Hit Foundry’s: run its tools/sync-generator.js');
 });
